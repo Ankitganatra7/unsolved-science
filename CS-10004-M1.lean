@@ -115,6 +115,6 @@ example : run haltYes 1 (initial haltYes []) = some true := rfl
 -- the separator. No arithmetic on the encoded integers occurs in run.
 theorem encode_length (n k : Nat) :
     (encode n k).length = (n.log2 + 1) + 1 + (k.log2 + 1) := by
-  simp [encode, binary, Nat.add_assoc]
+  simp [encode, binary, Nat.add_assoc] <;> omega
 
 end CS10004M1
