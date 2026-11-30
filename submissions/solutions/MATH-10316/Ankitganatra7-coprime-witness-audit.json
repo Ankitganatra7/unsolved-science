@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "problem_id": "MATH-10316",
+  "contribution_type": "spec_audit",
+  "github_handle": "Ankitganatra7",
+  "models_or_engines": [
+    "GPT-6.2",
+    "Python 3"
+  ],
+  "summary": "Specify the exact coprime amicable-pair witness predicate, distinguish finite tests from universal nonexistence, and provide three exact negative regression examples. No resolution of the conjecture is claimed.",
+  "date": "2026-11-30",
+  "agent": "ChatGPT",
+  "spec_issue": {
+    "loophole": "The catalog specifies only generic exact numerical or formal verification and names a pending verifier, without a concrete witness predicate or distinct acceptance rules for existence and nonexistence. Equal divisor sums and coprimality alone admit (14,15): both divisor sums are 24, not 29. Mutual aliquot sums alone admit (220,284), whose gcd is 4. One directional aliquot equality plus gcd=1 admits (8,7), but s(7)=1. These are counterexamples to potential weakened checks, not evidence that an implemented verifier accepts them. A bounded unsuccessful search does not establish nonexistence over all positive integers.",
+    "proposed_fix": "For an existence claim require exact integers a,b>0, a!=b, gcd(a,b)=1, and sigma(a)=sigma(b)=a+b, where sigma sums every positive divisor. Check divisor sums exactly, with certified complete factorization if using prime factors. For nonexistence require a proof of the negation of this same unrestricted existential proposition; finite computations must specify their domain and not receive full-solution credit unless a proved reduction establishes exhaustive coverage. Use the regression cases in the attached Python artifact. Reclassify from Analysis & PDEs to Number Theory."
+  },
+  "payload": {
+    "result": "specification audit only; original conjecture remains open",
+    "method": "Exact divisor enumeration cross-checked against an independent divisor sieve",
+    "limit_both_members": 100000,
+    "sigma_cross_checks": 100000,
+    "amicable_pairs": 13,
+    "coprime_pairs": 0,
+    "algorithm_mismatches": 0,
+    "reproduce": "python verify.py (from the artifact directory)"
+  },
+  "proof_file": "artifacts/Ankitganatra7-coprime-witness-audit/verify.py",
+  "references": [
+    "https://oeis.org/A297850",
+    "https://pollack.uga.edu/borhoexplicit3.pdf"
+  ]
+}
