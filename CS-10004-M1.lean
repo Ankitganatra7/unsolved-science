@@ -118,3 +118,10 @@ theorem encode_length (n k : Nat) :
   simp [encode, binary, Nat.add_assoc] <;> omega
 
 end CS10004M1
+
+#print axioms CS10004M1.ClassicalPolytimeFactoringDecision
+#print axioms CS10004M1.factor_mono
+#print axioms CS10004M1.no_factor_small_bound
+#print axioms CS10004M1.no_factor_small_input
+#print axioms CS10004M1.factor_fifteen
+#print axioms CS10004M1.encode_length
