@@ -1,0 +1,30 @@
+name: Verify CS-10004-M1
+
+on:
+  push:
+    branches: [verify-cs10004-m1]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Setup Mathlib
+        run: |
+          git clone --depth 1 https://github.com/leanprover-community/mathlib4.git
+          cd mathlib4
+          lake exe cache get
+
+      - name: Verify CS-10004-M1
+        run: |
+          cd mathlib4
+          lake env lean ../CS-10004-M1.lean
