@@ -3,7 +3,7 @@ name: Lean 4 formal verification
 # Pass/fail machine check of every Lean proof: submissions/**/artifacts/**/*.lean and formal/**.lean.
 # A file passes only if Lean compiles it (exit 0), it contains no sorry / admit / axiom / escape
 # hatches, and every declaration depends only on propext, Classical.choice and Quot.sound
-# (checked inside Lean by tools/lean_check.py with a nonce-signed audit).
+# (checked by lake check on a sandboxed export). Pinned statements also run Comparator.
 on:
   pull_request:
     branches: [main]
@@ -11,9 +11,9 @@ on:
       - "**/*.lean"
       - "formal/**"
       - "tools/lean_check.py"
+      - "tests/test_lean_comparator.py"
       - ".github/workflows/lean-verify.yml"
-  # Full-repository re-verification (sandbox + leanchecker + audit, ~3 Lean invocations
-  # and one Docker container per file) needs minutes per file and cannot finish inside a
+  # Full-repository re-verification (sandboxed export and kernel replay) needs minutes per file and cannot finish inside a
   # per-push job timeout: the push-triggered --all runs started on 2026-12-01 were cancelled
   # at the 45-minute mark with no file batch completed. PR runs use --changed and stay fast.
   # The complete pass therefore runs weekly and on demand, with the 6-hour ceiling.
@@ -75,19 +75,24 @@ jobs:
         working-directory: formal
         run: lake exe cache get
 
-      - name: Pull sandbox container image (ubuntu:24.04)
-        run: docker pull ubuntu:24.04
+      - name: Build the sandbox image
+        run: docker build -t unsolved-science-lean:local - < formal/Dockerfile
+
+      - name: Self-test - Comparator accepts the full theorem and rejects weaker statements
+        env:
+          UNSOLVED_LEAN_TEST_SANDBOX: "1"
+        run: python tests/test_lean_comparator.py
 
       - name: Self-test - known-bad files must be rejected (sorry, admit, axiom, native_decide, #exit, type error)
         run: python tools/lean_check.py --require-compile --sandbox --require-kernel-recheck --expect-fail formal/selftest/should_fail/*.lean
 
-      - name: Self-test - in-Lean axiom audit alone catches hidden sorryAx and custom axioms
+      - name: Self-test - export checks alone catch unfinished proofs and custom axioms
         run: python tools/lean_check.py --require-compile --sandbox --require-kernel-recheck --expect-fail --audit-only formal/selftest/audit_must_fail/*.lean
 
-      - name: Self-test - reference core example passes sandbox + leanchecker + out-of-band axiom audit
+      - name: Self-test - core example passes sandboxed export and kernel replay
         run: python tools/lean_check.py --require-compile --sandbox --require-kernel-recheck formal/examples/CoreExample.lean
 
-      - name: Verify Lean proofs changed in this PR (sandboxed compile, leanchecker recheck, standard axioms only)
+      - name: Verify changed Lean proofs and check pinned statements
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}

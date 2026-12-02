@@ -11,13 +11,11 @@ A file PASSES only if all of these hold:
      `0 = 1` binder *inside a theorem/lemma statement* — the same text is a legitimate type
      ascription in a proof body), at least one `theorem`/`lemma` declaration, and imports limited to Lean
      core, Std, Batteries, Mathlib, Aesop, Qq, Plausible;
-  2. Lean compiles it to an inert `.olean` with exit code 0 (toolchain from formal/lean-toolchain,
-     Mathlib from formal/). With `--sandbox` (used in CI), compilation runs inside a network-isolated,
-     read-only Docker container with no secrets and read-only toolchain/Mathlib mounts;
-  3. an independent kernel recheck (`leanchecker`, built into Lean >= 4.28) replays every exported
-     declaration in the `.olean` through the kernel, and a separate out-of-band audit module imports
-     the inert `.olean` and calls `Lean.collectAxioms` on every exported constant: the only axioms
-     allowed are propext, Classical.choice and Quot.sound. The audit prints a fresh random nonce.
+  2. Lean compiles it with the pinned toolchain and exports its declarations and dependencies
+     as NDJSON. With `--sandbox` (CI), both steps run in network-isolated Docker;
+  3. `lake check` replays the export through an independent kernel check and allows only
+     propext, Classical.choice and Quot.sound. If a problem has a pinned challenge,
+     `lake comparator` also compares the type and statement dependencies of `solution`.
 
 Usage
   python tools/lean_check.py Proof.lean [more.lean ...]     check files (full compile when Lean is installed)
@@ -38,7 +36,6 @@ import json
 import os
 import pathlib
 import re
-import secrets
 import shutil
 import subprocess
 import sys
@@ -47,6 +44,7 @@ from dataclasses import dataclass, field
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "formal"
+EXPORTER = PROJECT / "ExportSubmission.lean"
 ALLOWED_AXIOMS = ("propext", "Classical.choice", "Quot.sound")
 ALLOWED_IMPORT_ROOTS = {"Init", "Lean", "Std", "Batteries", "Mathlib", "Aesop", "Qq", "Plausible", "ProofWidgets", "ImportGraph", "LeanSearchClient"}
 MATHLIB_ROOTS = {"Mathlib", "Batteries", "Aesop", "Qq", "Plausible", "ProofWidgets", "ImportGraph", "LeanSearchClient"}
@@ -54,7 +52,7 @@ SCAN_ROOTS = ("submissions", "formal")
 SKIP_PARTS = {"selftest", ".lake"}
 COMPILE_TIMEOUT_S = int(os.environ.get("UNSOLVED_LEAN_TIMEOUT", "1500"))
 MAX_BYTES = 2 * 1024 * 1024
-SANDBOX_IMAGE = os.environ.get("UNSOLVED_LEAN_SANDBOX_IMAGE", "ubuntu:24.04")
+SANDBOX_IMAGE = os.environ.get("UNSOLVED_LEAN_SANDBOX_IMAGE", "unsolved-science-lean:local")
 SANDBOX_MEMORY = os.environ.get("UNSOLVED_LEAN_SANDBOX_MEMORY", "6g")
 SANDBOX_PIDS = os.environ.get("UNSOLVED_LEAN_SANDBOX_PIDS", "256")
 
@@ -65,8 +63,9 @@ GRANDFATHERED_MACRO_SHA256 = frozenset({
     "6d3a82fbd67c89a00a7b7bdc5c07ac8fc56470daa8dd7ee2222c9640507cf43d",
 })
 
+SORRY = re.compile(r"(?<![\w.'])sorry(?![\w'])")
 FORBIDDEN = [
-    (re.compile(r"(?<![\w.'])sorry(?![\w'])"), "`sorry` (unfinished proof)"),
+    (SORRY, "`sorry` (unfinished proof)"),
     (re.compile(r"(?<![\w.'])admit(?![\w'])"), "`admit` (unfinished proof)"),
     (re.compile(r"(?m)^[ \t]*(?:@\[[^\]]*\][ \t]*)?(?:(?:private|protected|noncomputable|unsafe|partial|scoped)[ \t]+)*axiom(?![\w'])"),
      "custom `axiom` declaration (only propext, Classical.choice, Quot.sound are allowed)"),
@@ -152,33 +151,6 @@ VACUOUS = [
      "tautological numeric identity (`n = n` proves nothing)"),
 ]
 
-AUDIT = """-- Unsolved Science out-of-band axiom audit over the inert exported `.olean`.
-import Lean
-import Submission
-
-open Lean Elab Command in
-#eval show CommandElabM Unit from do
-  let env ← getEnv
-  let some modIdx := env.getModuleIdx? `Submission
-    | throwError "module Submission not found in environment"
-  let modData := env.header.moduleData[modIdx]!
-  let allowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
-  let mut bad : Array String := #[]
-  let mut n : Nat := 0
-  for c in modData.constNames do
-    n := n + 1
-    let axs ← _root_.Lean.collectAxioms c
-    for a in axs do
-      unless allowed.contains a do
-        bad := bad.push s!"{c} uses {a}"
-  if bad.isEmpty then
-    IO.println s!"UNSOLVED_AXIOMS_OK __NONCE__ decls={n}"
-  else
-    for b in bad do
-      IO.println s!"UNSOLVED_BAD_AXIOM __NONCE__ {b}"
-"""
-
-
 @dataclass
 class LeanResult:
     path: str
@@ -238,7 +210,8 @@ def imports_of(code: str) -> list[str]:
     return mods
 
 
-def static_scan(path: pathlib.Path, res: LeanResult, audit_only: bool = False) -> str | None:
+def static_scan(path: pathlib.Path, res: LeanResult, audit_only: bool = False,
+                *, allow_sorry: bool = False) -> str | None:
     if not path.is_file():
         res.fail("file not found")
         return None
@@ -256,6 +229,8 @@ def static_scan(path: pathlib.Path, res: LeanResult, audit_only: bool = False) -
     code = strip_comments_and_strings(src)
     src_sha256 = hashlib.sha256(src.replace("\r\n", "\n").encode("utf-8")).hexdigest()
     for rx, label in ([] if audit_only else FORBIDDEN + VACUOUS):
+        if allow_sorry and rx is SORRY:
+            continue
         if "`macro`" in label and src_sha256 in GRANDFATHERED_MACRO_SHA256:
             continue
         hits = [code.count("\n", 0, m.start()) + 1 for m in rx.finditer(code)]
@@ -321,16 +296,18 @@ def build_docker_sandbox_cmd(
     formal_dir: pathlib.Path | None = None,
     image: str = SANDBOX_IMAGE,
     uid_gid: str | None = None,
+    work_writable: bool = True,
 ) -> list[str]:
     """Build a network-isolated, read-only Docker invocation with no host secrets.
 
     The toolchain and formal/.lake cache are mounted read-only at their host paths so
     LEAN_PATH entries and symlinks resolve identically while preventing cache poisoning.
-    Only `work_dir` is writable; only PATH, HOME and LEAN_PATH enter the container.
+    The work directory is writable only for compilation.
     """
     cmd = [
         "docker", "run", "--rm",
         "--network=none",
+        "--pull=never",
         "--read-only",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
@@ -346,12 +323,13 @@ def build_docker_sandbox_cmd(
     if formal_dir is not None:
         fd = str(formal_dir)
         cmd += ["-v", f"{fd}:{fd}:ro"]
-    cmd += ["-v", f"{wd}:{wd}:rw", "-w", wd]
+    work_mode = "rw" if work_writable else "ro"
+    cmd += ["-v", f"{wd}:{wd}:{work_mode}", "-w", wd]
     cmd += ["-e", f"PATH={toolchain_dir / 'bin'}:/usr/bin:/bin"]
-    cmd += ["-e", f"HOME={wd}"]
+    cmd += ["-e", "HOME=/tmp", "-e", "LEAN_ABORT_ON_PANIC=1"]
     if lean_path:
         cmd += ["-e", f"LEAN_PATH={lean_path}"]
-    cmd += [image, lean_exe, *lean_args]
+    cmd += [image, "timeout", "--kill-after=5s", f"{COMPILE_TIMEOUT_S}s", lean_exe, *lean_args]
     return cmd
 
 
@@ -363,6 +341,7 @@ def _clean_host_env(lean_path: str, toolchain_dir: pathlib.Path | None = None) -
         tc_bin = str(toolchain_dir / "bin")
         env["PATH"] = f"{tc_bin}{os.pathsep}{env.get('PATH', '')}" if env.get("PATH") else tc_bin
         env["LEAN_SYSROOT"] = str(toolchain_dir)
+    env["LEAN_ABORT_ON_PANIC"] = "1"
     if lean_path:
         env["LEAN_PATH"] = lean_path
     else:
@@ -370,8 +349,27 @@ def _clean_host_env(lean_path: str, toolchain_dir: pathlib.Path | None = None) -
     return env
 
 
-def _join_lean_path(first: str, rest: str) -> str:
-    return f"{first}{os.pathsep}{rest}" if rest else first
+def reference_path(shown: str) -> pathlib.PurePosixPath | None:
+    parts = pathlib.PurePosixPath(shown).parts
+    if len(parts) == 3 and parts[:2] == ("formal", "challenges"):
+        return pathlib.PurePosixPath(shown)
+    if len(parts) >= 4 and parts[:2] == ("submissions", "solutions"):
+        return pathlib.PurePosixPath("formal", "challenges", parts[2] + ".lean")
+    return None
+
+
+def read_reference(ref: pathlib.PurePosixPath, base: str | None) -> str | None:
+    if base is None:
+        path = ROOT / ref
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+
+    git = ["git", "-C", str(ROOT)]
+    entry = subprocess.check_output([*git, "ls-tree", base, "--", ref.as_posix()], text=True)
+    if not entry:
+        return None
+    if not entry.startswith("100"):
+        raise ValueError(f"{ref} in {base} must be a tracked regular file")
+    return subprocess.check_output([*git, "show", f"{base}:{ref}"], encoding="utf-8")
 
 
 def compile_and_audit(
@@ -381,138 +379,122 @@ def compile_and_audit(
     lake: str,
     soft_missing_mathlib: bool = False,
     sandbox: bool = False,
-    require_kernel_recheck: bool = False,
+    reference: str | None = None,
+    is_reference: bool = False,
 ) -> None:
-    needs_mathlib = needs_mathlib_src(src)
+    needs_mathlib = needs_mathlib_src(src) or (reference is not None and needs_mathlib_src(reference))
     if needs_mathlib and not mathlib_ready():
-        msg = "this file imports Mathlib: run `cd formal && lake exe cache get` once (downloads prebuilt Mathlib), then re-run"
+        msg = "this file or its reference imports Mathlib: run `cd formal && lake exe cache get`, then re-run"
         if soft_missing_mathlib:
-            res.notes.append(msg + "; static scan passed, lean-verify CI will compile it")
+            res.notes.append(msg + "; full check runs in lean-verify CI")
         else:
             res.fail(msg)
         return
 
     tc_dir = lean_toolchain_prefix(lake)
-    lean_exe = str(tc_dir / "bin" / ("lean.exe" if os.name == "nt" else "lean")) if tc_dir else str(pathlib.Path(lake).with_name("lean"))
-    checker_exe = (tc_dir / "bin" / ("leanchecker.exe" if os.name == "nt" else "leanchecker")) if tc_dir else None
+    if tc_dir is None:
+        res.fail("could not resolve Lean toolchain prefix")
+        return
+    if sandbox and not shutil.which("docker"):
+        res.fail("--sandbox requested but `docker` is not installed")
+        return
     base_lean_path = formal_lean_path(lake, needs_mathlib)
     if needs_mathlib and not base_lean_path:
         res.fail("could not resolve Mathlib LEAN_PATH from formal/")
         return
 
-    if sandbox:
-        if not shutil.which("docker"):
-            res.fail("--sandbox requested but `docker` is not installed")
-            return
-        if tc_dir is None:
-            res.fail("--sandbox requested but could not resolve Lean toolchain prefix")
-            return
-
-    nonce = secrets.token_hex(16)
-    with tempfile.TemporaryDirectory(prefix="unsolved-lean-") as td:
-        td_path = pathlib.Path(td).resolve()
-        sub_lean = td_path / "Submission.lean"
-        sub_olean = td_path / "Submission.olean"
-        sub_lean.write_text(src.rstrip() + "\n", encoding="utf-8")
-
-        # Step 1: Compile submission to an inert .olean (no audit code in the untrusted file).
-        compile_args = [f"--root={td_path}", "-o", str(sub_olean), str(sub_lean)]
+    def run(tool, args, cwd, lean_path="", *, writable=False, formal=False, stdout=None):
+        executable = tc_dir / "bin" / (tool + (".exe" if os.name == "nt" else ""))
+        cmd = [str(executable), *args]
+        env = _clean_host_env(lean_path, tc_dir)
         if sandbox:
-            uid_gid = f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else None
-            # Ensure temp dir is accessible to the container user
-            os.chmod(td_path, 0o755)
-            cmd = build_docker_sandbox_cmd(
-                toolchain_dir=tc_dir,
-                work_dir=td_path,
-                lean_exe=lean_exe,
-                lean_args=compile_args,
-                lean_path=base_lean_path,
-                formal_dir=PROJECT.resolve() if needs_mathlib else None,
-                uid_gid=uid_gid,
-            )
-            run_env = None
             res.sandboxed = True
-        else:
-            cmd = [lean_exe, *compile_args]
-            run_env = _clean_host_env(base_lean_path, tc_dir)
-
-        try:
-            proc = subprocess.run(cmd, cwd=td_path, env=run_env, capture_output=True, text=True, timeout=COMPILE_TIMEOUT_S, check=False)
-        except subprocess.TimeoutExpired:
-            res.compiled = False
-            res.fail(f"Lean timed out after {COMPILE_TIMEOUT_S}s")
-            return
-
-        out = (proc.stdout or "") + (proc.stderr or "")
-        out_clean = out.replace(str(sub_lean), path.name)
-        res.compiled = proc.returncode == 0
-        if proc.returncode != 0:
-            errs = [ln for ln in out_clean.splitlines() if "error" in ln.lower()][:12]
-            res.fail(f"Lean exited with code {proc.returncode}: " + (" | ".join(errs) or out_clean[-1500:]))
-            return
-        if re.search(r"declaration uses 'sorry'", out):
-            res.fail("Lean reports: declaration uses 'sorry'")
-        if not sub_olean.is_file():
-            res.fail("Lean did not produce an inert Submission.olean export")
-            return
-
-        # Step 2: Independent inert-export kernel recheck (`leanchecker`).
-        export_lean_path = _join_lean_path(str(td_path), base_lean_path)
-        audit_env = _clean_host_env(export_lean_path, tc_dir)
-        if checker_exe is not None and checker_exe.is_file():
-            try:
-                chk = subprocess.run(
-                    [str(checker_exe), "Submission"],
-                    cwd=td_path,
-                    env=audit_env,
-                    capture_output=True,
-                    text=True,
-                    timeout=COMPILE_TIMEOUT_S,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired:
-                res.kernel_rechecked = False
-                res.fail(f"leanchecker timed out after {COMPILE_TIMEOUT_S}s")
-                return
-            if chk.returncode != 0:
-                res.kernel_rechecked = False
-                chk_out = ((chk.stdout or "") + (chk.stderr or ""))[-1200:]
-                res.fail(f"leanchecker kernel recheck failed (exit {chk.returncode}): {chk_out}")
-                return
-            res.kernel_rechecked = True
-            res.notes.append("inert-export kernel recheck passed (leanchecker)")
-        elif require_kernel_recheck:
-            res.kernel_rechecked = False
-            res.fail("leanchecker binary not found in toolchain, but --require-kernel-recheck was requested")
-            return
-
-        # Step 3: Out-of-band axiom audit importing the inert Submission.olean.
-        audit_lean = td_path / "Audit.lean"
-        audit_lean.write_text(AUDIT.replace("__NONCE__", nonce), encoding="utf-8")
-        try:
-            aproc = subprocess.run(
-                [lean_exe, str(audit_lean)],
-                cwd=td_path,
-                env=audit_env,
-                capture_output=True,
-                text=True,
-                timeout=COMPILE_TIMEOUT_S,
-                check=False,
+            cmd = build_docker_sandbox_cmd(
+                toolchain_dir=tc_dir, work_dir=cwd, lean_exe=str(executable),
+                lean_args=args, lean_path=lean_path,
+                formal_dir=PROJECT.resolve() if formal else None,
+                uid_gid=f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else None,
+                work_writable=writable,
             )
-        except subprocess.TimeoutExpired:
-            res.fail(f"axiom audit timed out after {COMPILE_TIMEOUT_S}s")
-            return
-        aout = (aproc.stdout or "") + (aproc.stderr or "")
-        bad = re.findall(rf"UNSOLVED_BAD_AXIOM {nonce} (.+)", aout)
-        okm = re.search(rf"UNSOLVED_AXIOMS_OK {nonce} decls=(\d+)", aout)
-        if bad:
-            res.fail("non-standard axioms: " + "; ".join(bad[:10]))
-        elif aproc.returncode != 0 or not okm:
-            res.fail("axiom audit did not run to completion on inert export: " + aout[-1000:])
-        else:
-            res.declarations = int(okm.group(1))
-            mode = "sandboxed Docker + " if res.sandboxed else ""
-            res.notes.append(f"{mode}axiom audit passed on {res.declarations} declarations: only {', '.join(ALLOWED_AXIOMS)}")
+            env = None
+        proc = subprocess.run(
+            cmd, cwd=cwd, env=env, stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE,
+            encoding="utf-8", errors="replace", timeout=COMPILE_TIMEOUT_S + (15 if sandbox else 0), check=False,
+        )
+        return proc.returncode, (proc.stdout or "") + proc.stderr
+
+    def export(source: str, module: str, targets: str, root: pathlib.Path) -> int | None:
+        # Only this module's compilation directory is writable. The export and the
+        # other module live outside it and are never mounted into this invocation.
+        work = root / module
+        work.mkdir()
+        lean_file = work / f"{module}.lean"
+        lean_file.write_text(source, encoding="utf-8")
+        rc, out = run(
+            "lean", [f"--root={work}", "-o", f"{module}.olean", lean_file.name],
+            work, base_lean_path, writable=True, formal=needs_mathlib,
+        )
+        if module == "Submission" or is_reference:
+            res.compiled = rc == 0
+        if rc or not (work / f"{module}.olean").is_file():
+            res.fail(f"{module} compilation failed (exit {rc}): {out[-1500:]}")
+            return None
+        if module == "Submission" and "declaration uses 'sorry'" in out:
+            res.fail("Lean reports: declaration uses 'sorry'")
+            return None
+        with (root / f"{module}.ndjson").open("w+b") as output:
+            rc, out = run("lean", ["--run", str(EXPORTER), module, targets, str(work)],
+                          work, base_lean_path, formal=True, stdout=output)
+            if rc and not out:
+                output.seek(max(0, output.tell() - 1500))
+                out = output.read().decode("utf-8", errors="replace")
+        count = re.search(r"(?m)^Exported (\d+) declarations$", out)
+        if rc or count is None:
+            res.fail(f"{module} export failed (exit {rc}): {out[-1500:]}")
+            return None
+        return int(count.group(1))
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="unsolved-lean-") as td:
+            root = pathlib.Path(td).resolve()
+            if is_reference:
+                export(src, "Challenge", "challenge", root)
+                return
+            if reference is not None and export(reference, "Challenge", "challenge", root) is None:
+                return
+            declarations = export(src, "Submission", "compare" if reference is not None else "audit", root)
+            if declarations is None:
+                return
+
+            # CI uses Docker instead of bwrap. Local checks without --sandbox run on the host.
+            isolation = ["--inadvisably-no-sandbox"]
+            rc, out = run("lake", ["check", *isolation, "--from-export=Submission.ndjson"], root)
+            res.kernel_rechecked = rc == 0
+            if rc:
+                res.fail(f"lake check failed (exit {rc}): {out[-1500:]}")
+                return
+            res.declarations = declarations
+            res.notes.append(f"lake check passed on {declarations} declarations: only {', '.join(ALLOWED_AXIOMS)}")
+
+            if reference is not None:
+                (root / "comparator.json").write_text(json.dumps({
+                    "challenge_module": "Challenge",
+                    "solution_module": "Submission",
+                    "theorem_names": ["solution"],
+                    "permitted_axioms": ALLOWED_AXIOMS,
+                }), encoding="utf-8")
+                rc, out = run(
+                    "lake", ["comparator", *isolation, "--challenge-from-export=Challenge.ndjson",
+                             "--solution-from-export=Submission.ndjson"], root,
+                )
+                if rc:
+                    res.fail(f"lake comparator failed (exit {rc}): {out[-1500:]}")
+                else:
+                    res.notes.append("lake comparator matched the pinned solution statement")
+    except subprocess.TimeoutExpired as exc:
+        res.fail(f"{path.name}: Lean verification timed out after {exc.timeout}s")
+    except OSError as exc:
+        res.fail(f"{path.name}: Lean verification could not run: {exc}")
 
 
 def check_file(
@@ -522,13 +504,20 @@ def check_file(
     soft_missing_mathlib: bool = False,
     sandbox: bool = False,
     require_kernel_recheck: bool = False,
+    *,
+    base: str | None = None,
 ) -> LeanResult:
     try:
-        shown = path.resolve().relative_to(ROOT).as_posix()
+        shown = pathlib.Path(os.path.abspath(path)).relative_to(ROOT).as_posix()
     except ValueError:
         shown = str(path)
     res = LeanResult(path=shown)
-    src = static_scan(path, res, audit_only)
+    ref = reference_path(shown)
+    is_reference = ref is not None and ref.as_posix() == shown
+    if ref is not None and (ROOT / shown).resolve() != ROOT / shown:
+        res.fail("Lean proofs and reference statements must use regular paths without symlinks")
+        return res
+    src = static_scan(path, res, audit_only, allow_sorry=is_reference)
     if src is None or not res.ok:
         return res
     if static_only:
@@ -540,12 +529,20 @@ def check_file(
                          "(install elan: https://lean-lang.org/install)")
         res.compiled = None
         return res
+    try:
+        reference = read_reference(ref, base) if ref is not None and not is_reference else None
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        res.fail(f"could not read pinned reference {ref}: {exc}")
+        return res
     compile_and_audit(
         path, src, res, lake,
         soft_missing_mathlib=soft_missing_mathlib,
         sandbox=sandbox,
-        require_kernel_recheck=require_kernel_recheck,
+        reference=reference,
+        is_reference=is_reference,
     )
+    if require_kernel_recheck and not is_reference and res.ok and res.kernel_rechecked is not True:
+        res.fail("independent kernel recheck did not run")
     return res
 
 
@@ -553,17 +550,18 @@ def changed_lean(base: str) -> list[pathlib.Path]:
     def run(*a: str) -> str:
         return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     try:
-        out = run("diff", "--name-only", "--diff-filter=AMR", f"{base}...HEAD")
+        out = run("diff", "--name-only", "-z", "--diff-filter=AMRT", f"{base}...HEAD")
     except subprocess.CalledProcessError:
-        out = run("diff", "--name-only", "--diff-filter=AMR", base, "HEAD")
-    return [ROOT / p for p in out.split() if p.endswith(".lean") and p.startswith(SCAN_ROOTS)
+        out = run("diff", "--name-only", "-z", "--diff-filter=AMRT", base, "HEAD")
+    return [ROOT / p for p in out.split("\0") if p.endswith(".lean") and p.startswith(("submissions/", "formal/"))
+            and ROOT / p != EXPORTER
             and not SKIP_PARTS.intersection(pathlib.PurePosixPath(p).parts)]
 
 
 def all_lean() -> list[pathlib.Path]:
     files: list[pathlib.Path] = []
     for r in SCAN_ROOTS:
-        files += [p for p in (ROOT / r).rglob("*.lean") if not SKIP_PARTS.intersection(p.relative_to(ROOT).parts)]
+        files += [p for p in (ROOT / r).rglob("*.lean") if p != EXPORTER and not SKIP_PARTS.intersection(p.relative_to(ROOT).parts)]
     return sorted(files)
 
 
@@ -587,20 +585,33 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sandbox", action="store_true",
                     help="compile submission inside a network-isolated, read-only Docker container with no secrets")
     ap.add_argument("--require-kernel-recheck", action="store_true",
-                    help="fail if leanchecker is missing (require independent inert-export kernel replay)")
+                    help="fail if independent kernel replay does not run on a proof")
     ap.add_argument("--audit-only", action="store_true",
-                    help="self-test the in-Lean audit: skip the keyword scan so only compile + axiom audit can reject")
+                    help="skip the keyword scan and self-test compilation, export and kernel checks")
     ap.add_argument("--plan", metavar="GITHUB_OUTPUT", help="CI: write files=<n> and mathlib=true|false to this file, then exit")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
-    paths = [pathlib.Path(f).resolve() for f in a.files]
+    base = None
     if a.changed:
-        paths += changed_lean(a.changed)
+        base = subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{a.changed}^{{commit}}"], text=True,
+        ).strip()
+    paths = [pathlib.Path(os.path.abspath(f)) for f in a.files]
+    if a.changed:
+        paths += changed_lean(base)
     if a.all:
         paths += all_lean()
     paths = sorted(set(paths))
     if a.plan:
-        mathlib = any(needs_mathlib_src(p.read_text(encoding="utf-8", errors="replace")) for p in paths if p.is_file())
+        def needs_mathlib(path: pathlib.Path) -> bool:
+            if path.is_relative_to(ROOT) and path.resolve() != path:
+                return False
+            if path.is_file() and needs_mathlib_src(path.read_text(encoding="utf-8", errors="replace")):
+                return True
+            ref = reference_path(path.relative_to(ROOT).as_posix()) if path.is_relative_to(ROOT) else None
+            return ref is not None and needs_mathlib_src(read_reference(ref, base) or "")
+
+        mathlib = any(needs_mathlib(p) for p in paths)
         with open(a.plan, "a", encoding="utf-8") as fh:
             fh.write(f"files={len(paths)}\nmathlib={'true' if mathlib else 'false'}\n")
         print(f"plan: {len(paths)} .lean file(s), Mathlib needed: {mathlib}")
@@ -620,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
             audit_only=a.audit_only,
             sandbox=a.sandbox,
             require_kernel_recheck=a.require_kernel_recheck,
+            base=base,
         )
         for p in paths
     ]

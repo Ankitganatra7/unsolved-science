@@ -15,8 +15,8 @@ A proof passes only if:
 2. it contains no `sorry`, `admit` or `axiom` declarations, and no escape hatches
    (`unsafe`, `implemented_by`, `extern`, `native_decide`, `debug.skipKernelTC`, `#exit`, `prelude`);
 3. every declaration it adds depends only on `propext`, `Classical.choice` and `Quot.sound`.
-   `tools/lean_check.py` appends an audit to a temporary copy that calls `Lean.collectAxioms` on each
-   declaration and prints a random nonce, so a file cannot fake the success line;
+   the checker exports the file's declarations and their dependencies as NDJSON.
+   `lake check` replays that export and checks the axiom allowlist;
 4. imports stay within Lean core, Std, Batteries, Mathlib, Aesop, Qq and Plausible.
 
 ## Check locally
@@ -39,6 +39,25 @@ The proof lands in `submissions/solutions/<ID>/artifacts/<name>/`. On the pull r
 `.github/workflows/lean-verify.yml` installs Lean with elan, fetches prebuilt Mathlib when needed, runs the
 self-tests, then runs `tools/lean_check.py --require-compile` on every added or changed `.lean` file. A maintainer
 still confirms that the theorem states the open problem: a clean proof of a weaker statement is not a solution.
+
+## Pinned challenges
+
+`challenges/<ID>.lean` gives the reference statement for a catalog problem. Declare its
+target as a top-level `theorem solution` with a `sorry` proof. Lean proofs under `submissions/solutions/<ID>/`
+must prove `theorem solution` with the same type and definitions. Comparator checks this
+after the usual kernel replay and axiom check. Review the reference against the catalog
+before merging it. MATH-10329 (even Goldbach) is the pilot.
+
+Pull-request checks take each reference from the base revision. When a new reference is
+added, CI checks that it compiles and exports `solution`; it governs submissions once merged.
+CI builds, exports, and checks proofs in network-isolated Docker containers. To use that
+path locally on Linux with Docker and the pinned toolchain:
+
+```bash
+docker build -t unsolved-science-lean:local - < formal/Dockerfile
+python tools/lean_check.py --sandbox --require-compile formal/examples/CoreExample.lean
+UNSOLVED_LEAN_TEST_SANDBOX=1 python tests/test_lean_comparator.py
+```
 
 ## Which library to build on
 
