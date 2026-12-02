@@ -110,5 +110,27 @@
     ],
     "reviewed_on": "2026-11-30",
     "counts_as_unsolved_verification": false
+  },
+  {
+    "id": "MATH-10057.EXT1",
+    "problem_id": "MATH-10057",
+    "kind": "external_lean_result",
+    "title": "External Lean 4 claim (Under Community Audit): Counterexample to the Invariant Subspace Problem on separable Hilbert space ℓ²(ℕ, ℂ) by Claude (Anthropic), Dec 2026",
+    "status": "external_claimed_under_audit",
+    "scope": "Constructs a bounded linear contraction T on ℓ²(ℕ, ℂ) (norm limit of coupled finite-dimensional nilpotent blocks) with no nontrivial closed invariant subspace (`OnL2` and `ISP` in Statement.lean). Banach-space case was settled earlier by Enflo/Read; Hilbert-space ℓ² claim is newly released and pending independent Lean comparator & community audit.",
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "independent_checks": "Claimed / Under Community Audit (announced Dec 2026). Anthropic researchers reviewed the paper and Lean 4 formalization; independent community replay (lean4checker / comparator / Mathlib statement audit) is in progress.",
+    "catalog_status_note": "Catalog status remains 'open' with badge 'Claimed · Under Community Audit' until independent community verification completes. Not an Unsolved platform solve.",
+    "sources": [
+      "https://github.com/anthropics/formal-math/tree/main/isp-hilbert-spaces",
+      "https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/Statement.lean",
+      "https://github.com/anthropics/formal-math/blob/main/isp-hilbert-spaces/paper.pdf"
+    ],
+    "reviewed_on": "2026-12-02",
+    "counts_as_unsolved_verification": false
   }
 ]

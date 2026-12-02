@@ -633,6 +633,12 @@ function externalSolvedBadge(p) {
     const tip = meta.reason || "Resolved in the external literature. Not counted as a platform solve.";
     return `<span class="ext-solved-badge" title="${esc(tip)}">${esc(label)}</span>`;
   }
+  if (p.external_claim_status === "claimed_under_community_audit" ||
+      (state.externalResults || []).some(x => x.problem_id === p.id && x.status === "external_claimed_under_audit")) {
+    const label = state.lang === "fr" ? "Revendiqué · Audit communautaire" : "Claimed · Under Community Audit";
+    const tip = "External Lean 4 proof claimed and currently under independent community audit. Open card for Lean 4 links.";
+    return `<span class="fast-track-badge" title="${esc(tip)}">${esc(label)}</span>`;
+  }
   const r = p.resolution;
   if (!(p.status === "solved" && r && r.type === "external")) return "";
   return `<span class="ext-solved-badge" title="${esc("Solved externally by " + r.by + " (" + r.date + "). Not solved on Unsolved: no points, no leaderboard credit.")}">✓ Solved externally · ${esc(String(r.by).split(" (")[0])}, ${esc(String(r.date).slice(0, 4))}</span>`;

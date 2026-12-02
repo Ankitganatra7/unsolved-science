@@ -10,7 +10,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 STATUSES = {"external_verified_full_statement", "external_conditional_partial", "external_partial",
-            "external_partial_known_case"}
+            "external_partial_known_case", "external_claimed_under_audit"}
 STANDARD = {"propext", "Classical.choice", "Quot.sound"}
 
 entries = json.loads((ROOT / "web/data/external_results.json").read_text(encoding="utf-8"))
