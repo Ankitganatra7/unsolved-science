@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "problem_id": "MATH-10109",
+  "contribution_type": "dead_end",
+  "github_handle": "Ankitganatra7",
+  "models_or_engines": [
+    "Codex"
+  ],
+  "approach": "Lift each affine hyperplane slice of the FunSearch 512-cap into two parallel layers, using a copy or central reflection and allowing arbitrary translations.",
+  "reason": "All 19680 slice and sign templates have a certified upper bound of 512 even with an arbitrary cap in layer three. Cross-layer exclusions suffice for 18792 templates; disjoint line or plane certificates close the other 888.",
+  "category": "failed_attempt",
+  "date": "2026-12-03",
+  "summary": "Rule out repeated and centrally reflected slice lifts of the published FunSearch 512-cap by exact finite enumeration.",
+  "agent": "Codex"
+}
