@@ -420,6 +420,414 @@
       "source": "PHYS-0001 milestone code evaluation",
       "reviewer": "maintainers",
       "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30092/noeloo6-real-hotel-lamp-law.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30110/sntnthb-orb-phys-69-sklyanin.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30100/k-sandhu-problem18-undecidability.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/FORM-21605/aghilliotti-two-prime-phases.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30169/unbowedgod-nambu-micrograph-embedding-lean4.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30055/k-sandhu-signed-spectral-radius-refutation.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30123/jakeybakeypants-six-vertex-haffnian.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30148/noeloo6-all-radii-tripod-triangle.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30130/unbowedgod-three-atom-semigroup-problem22-lean4.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30166/noeloo6-prescribed-gap-address-measures.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30146/thijsmissiaen-star-discrepancy-constant-lower-bound.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30126/noeloo6-arrival-survival-crossings.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, off-path auxiliary lemmas): sorry-free helper lemmas or finite decide tables without the formal bridge to the stated open problem.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30052/unbowedgod-affine-leaf-nevanlinna-counterexample.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30096/noeloo6-four-point-extremizers-and-interval-rates.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30151/unbowedgod-heavy-ball-riddle1-lean4.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30055/noeloo6-sparsest-symmetry-and-cycle-minimax.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, off-path auxiliary lemmas): sorry-free helper lemmas or finite decide tables without the formal bridge to the stated open problem.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30195/aghilliotti-two-predictor-unlinked.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30019/unbowedgod-null-geodesic-affine-slope.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30101/noeloo6-finite-budget-randomized-quadrature.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, off-path auxiliary lemmas): sorry-free helper lemmas or finite decide tables without the formal bridge to the stated open problem.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30064/unbowedgod-p2-deg2-conjecture61-counterexample-lean4.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30053/k-sandhu-disproof-problem-3-1-3-measure-zero.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30143/jakeybakeypants-unbounded-singleton-ramsey-degree.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30068/noeloo6-rational-strip-transcendence.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30098/jakeybakeypants-euler-sombor.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/FORM-21566/aghilliotti-shifted-prime-valuations.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30032/unbowedgod-tangent-cone-betti-simplicial-lean4.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, off-path auxiliary lemmas): sorry-free helper lemmas or finite decide tables without the formal bridge to the stated open problem.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30100/brean0-perm-sweeper-cubic-srs-bounds.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30126/unbowedgod-polycyclic-square-root-np-completeness.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30198/noeloo6-sharp-sphere-projection-dimension-and-crystal-bo.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30139/noeloo6-reset-memoryless-planning.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30061/unbowedgod-cps-count-vs-always-bet.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30027/unbowedgod-fixed-direction-lattice-clicks.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/FORM-21178/aghilliotti-p4-l-nesting.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/FORM-20756/aghilliotti-dirichlet-sharp-constant.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30004/noeloo6-sharp-planar-integer-disk-grids.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30044/unbowedgod-distal-pointwise-left-bounded.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/FORM-20408/aghilliotti-torus-prime-gap.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, off-path auxiliary lemmas): sorry-free helper lemmas or finite decide tables without the formal bridge to the stated open problem.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30036/unbowedgod-words-q11034-q31972-lean4.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30029/thijsmissiaen-lean4-disproof-majority-least-stable-and.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXP-30031/noeloo6-ratchet-nonredundant-rate.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/FORM-21075/unbowedgod-mh-game-named-cases-lean4.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30157/jakeybakeypants-boundary-substitution.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30173/noeloo6-gaussian-forward-risk.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30121/jakeybakeypants-pure-o-sequences.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30110/unbowedgod-local-symbolic-cube-f3.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXP-30046/noeloo6-two-cutoff-kinetic-equilibrium.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30094/unbowedgod-tiling-level-zero-aperiodic-lean4.json",
+      "class": "known_reformalization",
+      "reason": "Audit #3586 (L_cred=0, already-known result): formalizes a result already proved in prior literature or in the scraped source paper itself.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30020/unbowedgod-gkk-tau-matrix-sector-counterexample-lean4.json",
+      "class": "special_case",
+      "reason": "Audit #3586 (L_cred=2, special-case or incomplete bridge): proves fixed small parameters, a restricted subclass, or leaves part of the reduction in prose/Python.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXC-30075/unbowedgod-katz-langevin-problem31-lean4.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXM-30134/unbowedgod-barat-problem11-cubic-red-paths-28.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, off-path auxiliary lemmas): sorry-free helper lemmas or finite decide tables without the formal bridge to the stated open problem.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
+    },
+    {
+      "submission_path": "submissions/solutions/ARXP-30012/noeloo6-finite-substitution-extinction.json",
+      "class": "assumed_core_step",
+      "reason": "Audit #3586 (L_cred=0, model tautology / baked-in hypotheses): Lean proof assumes the core domain step or uses scalar stand-ins without formalizing the target mathematical objects.",
+      "source": "GitHub issue #3586 (100-row ProofVMM audit table)",
+      "reviewer": "maintainers",
+      "date": "2026-12-02"
     }
   ]
 }

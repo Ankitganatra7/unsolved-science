@@ -104,6 +104,28 @@ def check_canonical_signature(
     return False, True, logs
 
 
+CHALLENGES_DIR = ROOT / "formal" / "challenges"
+
+
+def resolve_trusted_challenge(problem_id: str) -> tuple[pathlib.Path | None, str | None, str | None, str | None]:
+    """Resolve canonical Lean 4 challenge ONLY from trusted read-only repo files.
+
+    Never reads contributor-supplied submission JSON for canonical signatures.
+    Returns `(challenge_path, challenge_src, expected_name, expected_sig)`.
+    """
+    pid = problem_id.strip().upper()
+    cand = CHALLENGES_DIR / f"{pid}.lean"
+    if not cand.is_file():
+        return None, None, None, None
+    src = cand.read_text(encoding="utf-8", errors="replace")
+    decls = extract_theorem_signatures(src)
+    if not decls:
+        return cand, src, None, None
+    # Use the final theorem declaration in the canonical challenge file as the target statement
+    target_name, target_sig = decls[-1]["name"], decls[-1]["normalized"]
+    return cand, src, target_name, target_sig
+
+
 class MathLeanVerifier(DomainVerifier):
     name = "math_lean"
     domains = ("Formal Sciences",)
@@ -124,18 +146,8 @@ class MathLeanVerifier(DomainVerifier):
                 logs=["No .lean proof file found in submission directory."],
             )
 
-        # Load optional submission metadata (canonical theorem name / signature)
-        expected_name: str | None = None
-        expected_sig: str | None = None
-        meta_files = sorted(sub_path.rglob("*.json")) if sub_path.is_dir() else []
-        for mf in meta_files:
-            try:
-                m = json.loads(mf.read_text(encoding="utf-8"))
-                if isinstance(m, dict):
-                    expected_name = expected_name or m.get("canonical_theorem_name")
-                    expected_sig = expected_sig or m.get("canonical_signature")
-            except Exception:
-                pass
+        # Resolve canonical target STRICTLY from trusted repo `formal/challenges/<ID>.lean`
+        challenge_path, challenge_src, expected_name, expected_sig = resolve_trusted_challenge(problem_id)
 
         all_static_ok = True
         sig_matched_any = False
@@ -152,12 +164,13 @@ class MathLeanVerifier(DomainVerifier):
             else:
                 logs.append(f"[STATIC OK] {lf.name}: zero sorry/admit/unauthorized axioms/vacuous statements.")
 
-            matched, is_mod, sig_logs = check_canonical_signature(src, expected_name, expected_sig)
-            logs.extend(sig_logs)
-            if matched:
-                sig_matched_any = True
-            if is_mod:
-                modified_or_intermediate = True
+            if challenge_path is not None:
+                matched, is_mod, sig_logs = check_canonical_signature(src, expected_name, expected_sig)
+                logs.extend(sig_logs)
+                if matched:
+                    sig_matched_any = True
+                if is_mod:
+                    modified_or_intermediate = True
 
         if not all_static_ok:
             return VerificationResult(
@@ -173,6 +186,32 @@ class MathLeanVerifier(DomainVerifier):
                 details={"lean_files": [f.name for f in lean_files], "stage": "static_scan"},
             )
 
+        # Fail-closed #1: Never mark Solved without a pinned trusted `formal/challenges/<ID>.lean`
+        if challenge_path is None or challenge_src is None:
+            logs.append(
+                f"[GOLDEN RULE FAIL-CLOSED] No pinned canonical challenge file "
+                f"`formal/challenges/{problem_id.upper()}.lean` exists; cannot mark Solved without "
+                "a pinned statement and `lake comparator`."
+            )
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="lean_proof_verified",
+                metric_value=0.0,
+                record_threshold=0.5,
+                higher_is_better=True,
+                is_intermediate_or_modified=True,
+                logs=logs,
+                details={
+                    "lean_files": [f.name for f in lean_files],
+                    "stage": "missing_canonical_challenge",
+                    "static_ok": True,
+                    "kernel_checked": False,
+                    "comparator_checked": False,
+                },
+            )
+
         if not sig_matched_any or modified_or_intermediate:
             return VerificationResult(
                 problem_id=problem_id,
@@ -184,40 +223,79 @@ class MathLeanVerifier(DomainVerifier):
                 higher_is_better=True,
                 is_intermediate_or_modified=True,
                 logs=logs,
-                details={"lean_files": [f.name for f in lean_files], "stage": "ast_signature_linter"},
+                details={
+                    "lean_files": [f.name for f in lean_files],
+                    "stage": "ast_signature_linter",
+                    "challenge_file": challenge_path.relative_to(ROOT).as_posix(),
+                },
             )
 
-        # Kernel check via lean4checker / lean_check when Lean toolchain is installed
+        # Fail-closed #2: Require Lean 4 kernel replay + `lake comparator` against pinned challenge
         run_compile = os.environ.get("RUN_LEAN_COMPILE", "1") != "0"
-        lean_bin = lean_check.lean_bin()
-        kernel_checked = False
-        if run_compile and lean_bin:
-            for lf in lean_files:
-                r = lean_check.check_file(lf, static_only=False)
-                if not r.ok:
-                    logs.extend(f"[KERNEL FAIL] {lf.name}: {e}" for e in r.errors)
-                    return VerificationResult(
-                        problem_id=problem_id,
-                        domain_plugin=self.name,
-                        verdict="FAIL",
-                        metric_name="lean_proof_verified",
-                        metric_value=0.0,
-                        record_threshold=0.5,
-                        higher_is_better=True,
-                        logs=logs,
-                        details={
-                            "kernel_checked": bool(r.kernel_rechecked),
-                            "compiled": r.compiled,
-                            "declarations": r.declarations,
-                        },
-                    )
-                logs.append(
-                    f"[KERNEL OK] {lf.name}: compiled={r.compiled}, "
-                    f"kernel_rechecked={r.kernel_rechecked}, declarations={r.declarations}."
+        lake = lean_check.lean_bin()
+        if not run_compile or not lake:
+            logs.append(
+                "[GOLDEN RULE FAIL-CLOSED] Static scan and AST signature matched pinned challenge "
+                f"`{challenge_path.relative_to(ROOT).as_posix()}`, but Lean 4 kernel replay + "
+                "`lake comparator` did not run in this environment; refusing to set `can_mark_solved=True`."
+            )
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="lean_proof_verified",
+                metric_value=0.0,
+                record_threshold=0.5,
+                higher_is_better=True,
+                is_intermediate_or_modified=True,
+                logs=logs,
+                details={
+                    "lean_files": [f.name for f in lean_files],
+                    "stage": "kernel_and_comparator_required",
+                    "challenge_file": challenge_path.relative_to(ROOT).as_posix(),
+                    "static_ok": True,
+                    "signature_matched": True,
+                    "kernel_checked": False,
+                    "comparator_checked": False,
+                },
+            )
+
+        for lf in lean_files:
+            src = lf.read_text(encoding="utf-8", errors="replace")
+            r = lean_check.LeanResult(path=str(lf))
+            lean_check.compile_and_audit(
+                lf,
+                src,
+                r,
+                lake,
+                reference=challenge_src,
+                is_reference=False,
+            )
+            if not r.ok or r.kernel_rechecked is not True:
+                if r.ok and r.kernel_rechecked is not True:
+                    r.fail("independent kernel recheck did not run")
+                logs.extend(f"[KERNEL/COMPARATOR FAIL] {lf.name}: {e}" for e in r.errors)
+                return VerificationResult(
+                    problem_id=problem_id,
+                    domain_plugin=self.name,
+                    verdict="FAIL",
+                    metric_name="lean_proof_verified",
+                    metric_value=0.0,
+                    record_threshold=0.5,
+                    higher_is_better=True,
+                    logs=logs,
+                    details={
+                        "challenge_file": challenge_path.relative_to(ROOT).as_posix(),
+                        "kernel_checked": bool(r.kernel_rechecked),
+                        "comparator_checked": True,
+                        "compiled": r.compiled,
+                        "declarations": r.declarations,
+                    },
                 )
-            kernel_checked = True
-        else:
-            logs.append("[INFO] Lean 4 toolchain not active in this environment; passed full static + AST signature gate.")
+            logs.append(
+                f"[KERNEL+COMPARATOR OK] {lf.name}: compiled={r.compiled}, "
+                f"kernel_rechecked={r.kernel_rechecked}, declarations={r.declarations}."
+            )
 
         return VerificationResult(
             problem_id=problem_id,
@@ -229,5 +307,10 @@ class MathLeanVerifier(DomainVerifier):
             higher_is_better=True,
             is_intermediate_or_modified=False,
             logs=logs,
-            details={"lean_files": [f.name for f in lean_files], "kernel_checked": kernel_checked},
+            details={
+                "lean_files": [f.name for f in lean_files],
+                "challenge_file": challenge_path.relative_to(ROOT).as_posix(),
+                "kernel_checked": True,
+                "comparator_checked": True,
+            },
         )

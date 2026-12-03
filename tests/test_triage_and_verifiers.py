@@ -108,56 +108,116 @@ class TestSixDomainVerifierPlugins(unittest.TestCase):
         self.assertEqual(set(PLUGINS.keys()), expected)
 
     def test_pilot1_math_lean_pass_and_golden_rule_reject(self) -> None:
-        plugin = resolve_plugin("MATH-0001")
+        import os
+        from unittest import mock
+        from verifiers import math_lean
+
+        plugin = resolve_plugin("MATH-10329")
+        # Pinned canonical challenges resolve cleanly for MATH-10329, MATH-10239, MATH-10534
+        for pid in ("MATH-10329", "MATH-10239", "MATH-10534"):
+            cpath, csrc, cname, csig = math_lean.resolve_trusted_challenge(pid)
+            self.assertIsNotNone(cpath, pid)
+            self.assertIsNotNone(cname, pid)
+            self.assertIsNotNone(csig, pid)
+
         with tempfile.TemporaryDirectory() as td:
             tmp = pathlib.Path(td)
-            # Valid canonical theorem
-            good = tmp / "good"
-            good.mkdir()
-            (good / "meta.json").write_text(
+
+            # 1. Fail-closed: contributor-supplied meta.json on an unpinned problem MUST NOT pass
+            unpinned = tmp / "unpinned"
+            unpinned.mkdir()
+            (unpinned / "meta.json").write_text(
                 json.dumps({
                     "canonical_theorem_name": "add_comm_demo",
                     "canonical_signature": "∀ a b : Nat, a + b = b + a",
                 }),
                 encoding="utf-8",
             )
-            (good / "Proof.lean").write_text(
+            (unpinned / "Proof.lean").write_text(
                 "theorem add_comm_demo : ∀ a b : Nat, a + b = b + a := by\n  intro a b\n  exact Nat.add_comm a b\n",
                 encoding="utf-8",
             )
-            r_good = plugin.verify("MATH-0001", good)
+            r_unp = plugin.verify("MATH-0001", unpinned)
+            self.assertEqual(r_unp.verdict, "FAIL")
+            self.assertFalse(r_unp.can_mark_solved)
+            self.assertFalse(r_unp.points_eligible)
+            self.assertEqual(r_unp.details.get("stage"), "missing_canonical_challenge")
+
+            # 2. Pinned challenge (MATH-10329) with matching signature:
+            #    - fails closed when RUN_LEAN_COMPILE=0 (no kernel/comparator replay)
+            #    - passes ONLY when kernel + lake comparator verify it
+            pinned = tmp / "pinned_match"
+            pinned.mkdir()
+            challenge_src = (ROOT / "formal" / "challenges" / "MATH-10329.lean").read_text(encoding="utf-8")
+            (pinned / "Proof.lean").write_text(
+                challenge_src.replace(":= by\n  sorry", ":= by\n  exact trivial"),
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"RUN_LEAN_COMPILE": "0"}):
+                r_nocompile = plugin.verify("MATH-10329", pinned)
+            self.assertEqual(r_nocompile.verdict, "FAIL")
+            self.assertFalse(r_nocompile.can_mark_solved)
+            self.assertFalse(r_nocompile.points_eligible)
+            self.assertEqual(r_nocompile.details.get("stage"), "kernel_and_comparator_required")
+
+            def fake_compile_and_audit(path, src, res, lake, *, reference=None, is_reference=False, **kw):
+                self.assertIsNotNone(reference)
+                res.compiled = True
+                res.kernel_rechecked = True
+                res.declarations = 2
+
+            with (
+                mock.patch.dict(os.environ, {"RUN_LEAN_COMPILE": "1"}),
+                mock.patch.object(math_lean.lean_check, "lean_bin", return_value="/usr/bin/lake"),
+                mock.patch.object(math_lean.lean_check, "compile_and_audit", side_effect=fake_compile_and_audit),
+            ):
+                r_good = plugin.verify("MATH-10329", pinned)
             self.assertEqual(r_good.verdict, "PASS")
             self.assertTrue(r_good.can_mark_solved)
+            self.assertTrue(r_good.points_eligible)
+            self.assertTrue(r_good.details.get("comparator_checked"))
 
-            # Golden Rule: modified statement MUST FAIL with 0 points
+            # 3. Golden Rule: modified statement against pinned MATH-10329 MUST FAIL with 0 points
             mod = tmp / "modified"
             mod.mkdir()
-            (mod / "meta.json").write_text(
-                json.dumps({
-                    "canonical_theorem_name": "add_comm_demo",
-                    "canonical_signature": "∀ a b : Nat, a + b = b + a",
-                }),
-                encoding="utf-8",
-            )
             (mod / "Proof.lean").write_text(
-                "theorem add_comm_demo : ∀ a : Nat, a + 0 = a := by\n  intro a\n  exact Nat.add_zero a\n",
+                "theorem solution (n : Nat) : n + 0 = n := Nat.add_zero n\n",
                 encoding="utf-8",
             )
-            r_mod = plugin.verify("MATH-0001", mod)
+            r_mod = plugin.verify("MATH-10329", mod)
             self.assertEqual(r_mod.verdict, "FAIL")
             self.assertTrue(r_mod.is_intermediate_or_modified)
+            self.assertFalse(r_mod.can_mark_solved)
             self.assertFalse(r_mod.points_eligible)
 
-            # Golden Rule: intermediate lemma only MUST FAIL
+            # 4. Golden Rule: intermediate lemma only MUST FAIL
             lem = tmp / "lemma_only"
             lem.mkdir()
             (lem / "Proof.lean").write_text(
                 "lemma helper_only (a b : Nat) : a + b = b + a := Nat.add_comm a b\n",
                 encoding="utf-8",
             )
-            r_lem = plugin.verify("MATH-0001", lem)
+            r_lem = plugin.verify("MATH-10329", lem)
             self.assertEqual(r_lem.verdict, "FAIL")
             self.assertTrue(r_lem.is_intermediate_or_modified)
+            self.assertFalse(r_lem.can_mark_solved)
+
+    def test_pilot1_issue_3586_regression_blocks_all_five_failure_files(self) -> None:
+        plugin = resolve_plugin("MATH-10329")
+        flagged_files = [
+            ("ARXC-30147", "submissions/solutions/ARXC-30147/artifacts/noeloo6-unit-radius-extrema/MetricRounding.lean"),
+            ("ARXM-30144", "submissions/solutions/ARXM-30144/artifacts/noeloo6-four-dimensional-branching/Star.lean"),
+            ("ARXC-30079", "submissions/solutions/ARXC-30079/artifacts/noeloo6-effective-midpoint-stumps/StumpVote.lean"),
+            ("ARXC-30010", "submissions/solutions/ARXC-30010/artifacts/unbowedgod-gossip-common-knowledge-word-lean4/Solution.lean"),
+            ("ARXC-30100", "submissions/solutions/ARXC-30100/artifacts/oriented-adjacent-swaps/Solution.lean"),
+        ]
+        for pid, rel in flagged_files:
+            lean_path = ROOT / rel
+            self.assertTrue(lean_path.is_file(), f"Missing fixture {rel}")
+            res = plugin.verify(pid, lean_path)
+            self.assertEqual(res.verdict, "FAIL", f"{pid} should fail closed")
+            self.assertFalse(res.can_mark_solved, f"{pid} must not set can_mark_solved=True")
+            self.assertFalse(res.points_eligible, f"{pid} must not be points_eligible")
 
     def test_pilot2_bio_cellgemma_depmap_and_flusight(self) -> None:
         plugin = resolve_plugin("BIO-0001")
