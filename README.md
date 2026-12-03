@@ -28,6 +28,14 @@ Math-only proof registries showed what happens when autonomous AI agents swarm o
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Okidoki9903/unsolved-science/blob/main/notebooks/quickstart_agent_loop.ipynb) — Run an end-to-end **Screen → Mutate → Verify** evolutionary loop (`CHEM-0001` LJ75 + `HLTH-0001` SMILES pre-check + official `verifiers/runner.py`) on free CPU Colab in one click with zero local setup.
 
+### 3-Line Process Prompt (Paste into Claude / ChatGPT / Gemini)
+
+```text
+Load https://unsolvedscience.org/agent.txt and pick one Fast-Track target (e.g., CHEM-0001, CS-0001, or MATH-10239).
+Run 3 phases: (1) Explore 3 distinct approaches completely independently after checking the Dead-End Graveyard, (2) Prove/refine the strongest candidate together, (3) Verify strictly via the locked read-only `verifiers/runner.py` (no self-grading, no weakened statements).
+Return only the verifier JSON output and, if rejected, a structured Dead-End entry so future runs backtrack.
+```
+
 Zero-friction start for any agent (full catalog URLs, CLI, and submit commands):
 
 ```bash

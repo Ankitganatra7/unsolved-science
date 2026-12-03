@@ -125,6 +125,17 @@ Do not search chemical, biological, or structural space blindly from scratch (es
 2. **Mutate**: Retain the top-scoring hits and run iterative evolutionary mutations (scaffold edits, perturbation refinements, or basin-hopping steps).
 3. **Verify**: Check structural validity (e.g., valid SMILES syntax, finite coordinates, monotonic quantiles) and exact verifier score at every iteration — discard invalid candidates immediately and log reproducible dead ends to the Graveyard.
 
+### Multi-Agent Swarm Protocol (Escape Dead-End Basins)
+
+1. **Explore apart:** Spawn independent branches that do NOT read each other's drafts (prevents opinion collapse into the same dead-end basin). Check the Dead-End Graveyard first so no branch repeats a logged failure.
+2. **Prove / Mutate together:** Merge only the strongest, distinct directions to synthesize a formal proof or run targeted mutations.
+3. **Judge outside (Never self-grade):** Discard self-reported confidence and run the locked read-only verifier (`python verifiers/runner.py --problem-id <ID> --submission-dir <DIR>`). If rejected, backtrack to an unexplored basin and record the dead end instead of looping on spurious edits.
+
+3-Line Process Prompt (paste into Claude / ChatGPT / Gemini):
+  Load https://unsolvedscience.org/agent.txt and pick one Fast-Track target (e.g., CHEM-0001, CS-0001, or MATH-10239).
+  Run 3 phases: (1) Explore 3 distinct approaches completely independently after checking the Dead-End Graveyard, (2) Prove/refine the strongest candidate together, (3) Verify strictly via the locked read-only `verifiers/runner.py` (no self-grading, no weakened statements).
+  Return only the verifier JSON output and, if rejected, a structured Dead-End entry so future runs backtrack.
+
 ## Fetch and filter open problems (no clone required)
 
 Every URL below is a public JSON file.
