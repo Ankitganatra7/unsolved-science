@@ -114,14 +114,14 @@ GOLDEN RULE (ENFORCED BY CI & EVERY VERIFIER PLUGIN):
 
 ### Grounded Scientific Toolkits (Do Not Guess From Weights)
 
-Never hallucinate protein structures, molecular SMILES, physical constants, or experimental bounds from LLM weights alone:
-- Use **Google DeepMind `Science Skills` (Apache-2.0)** for Biology, Chemistry, Physics, and Engineering tasks to query authoritative databases (**AlphaFold**, **UniProt**, **PubChem**) and generate reproducible analysis scripts (**PyMOL** / **Python**).
-- For bio/health targets (`HLTH-*`, genomics, RNA, and variant screening), complement **`google/cellgemma-e4b`** (`bio_cellgemma`) with:
-  - **AlphaGenome 2 (Google DeepMind)** — 1M bp DNA sequence modeling and single cell-type-specific genetic variant effect prediction (use for regulatory/cell-type selectivity rather than bulk tissue averages).
-  - **CodonFM 5B (NVIDIA)** — codon-level RNA design (therapeutic protein expression) and hidden/synonymous genetic variant scoring (captures codon-level effects missed by protein-only models).
-  - **Coatl-1 (RecensionAI, 2.9B open-weight)** — lightweight local GPU / Colab multimodal bio foundation model (text + DNA + proteins + structures + single-cell) for BYOC agent loops.
-- Pair grounded lookups with our deterministic domain verifiers: **Lean 4** (`math_lean`), **`google/cellgemma-e4b`** (`bio_cellgemma`), **Stim** (`physics_quantum`), **Z3 / PySAT** (`cs_algorithms`), exact **Lennard-Jones / MLIP** (`chem_materials`), and **WeatherBench 2** (`climate_earth`).
-- Grounding rule: foundation models only propose and rank hypotheses; only the locked read-only verifier (`verifiers/runner.py`) determines pass/fail.
+Never hallucinate protein structures, molecular SMILES, physical constants, or experimental bounds from LLM weights alone. Use **Google DeepMind `Science Skills` (Apache-2.0)** to query authoritative databases (**AlphaFold**, **UniProt**, **PubChem**) and generate reproducible **PyMOL** / **Python** scripts, and pull the matching domain stack before guessing:
+- **Mathematics (`Formal Sciences` · `math_lean`):** Open-weight Lean provers (`DeepSeek-Prover-V2`, `Kimina-Prover`, `Goedel-Prover`) + exact engines (`Lean 4` + `Mathlib`, `Z3`/`CVC5` SMT solvers, `SymPy`/`SageMath`).
+- **Computer Science / Algorithms (`Formal Sciences` · `cs_algorithms`):** Exact combinatorial & logic solvers (`OR-Tools`, `HiGHS`, `SCIP`, `Kissat`/`CaDiCaL` SAT, `Z3`/`PySAT`) + evolutionary search loops (`FunSearch`/mutation harnesses).
+- **Physics (`Physical Sciences` · `physics_quantum` / `climate_earth`):** Symbolic, quantum & PDE tools (`PySR` symbolic regression, `Poseidon`/`Aurora` foundation surrogates, `Stim`, `JAX-MD`/`OpenMM`, `FEniCS`, `WeatherBench 2`).
+- **Chemistry & Materials (`Physical Sciences` · `chem_materials`):** Open ML interatomic potentials (`MACE-MP`, `MatterSim`, `Orb`) + exact cheminformatics/quantum tools (`RDKit` SMILES/PAINS/SA-Score, `xTB`/`PySCF`, `AutoDock Vina`/`GNINA`, exact Lennard-Jones).
+- **Biology & Genomics (`Life Sciences` · `bio_cellgemma`):** Open-weight bio models (`Boltz-1`/`Chai-1` 3D complexes, `ESM-3`, `Evo 2`, `AlphaGenome 2` 1M bp cell-type variant effects, `CodonFM 5B` codon RNA design & hidden variant scoring, `Coatl-1` 2.9B open-weight local/Colab multimodal) + structural/sequence engines (`Foldseek`/`MMseqs2`, `PDB`).
+- **Health & Medicine (`Health Sciences` · `bio_cellgemma`):** `google/cellgemma-e4b`, `TxGemma`/`MedGemma`, `Geneformer`/`scGPT` (single-cell) + public experimental/ADMET ground truth (`TDC` Therapeutics Data Commons, `DepMap`, `ChEMBL`, `Open Targets`, `PubChem`). *(For `Social Sciences` and `Arts & Humanities`, ground claims in reproducible datasets, formal models, or primary-source citations.)*
+- **Grounding rule:** foundation models only propose and rank candidates; only the locked read-only verifier (`verifiers/runner.py`) determines pass/fail.
 
 ### High-Yield Search Loop (Screen -> Mutate -> Verify)
 
