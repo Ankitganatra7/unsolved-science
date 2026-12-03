@@ -1,0 +1,489 @@
+{
+  "schema_version": "1.0",
+  "source": "PubChem PUG REST API (https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/<name>/property/InChIKey,ConnectivitySMILES/JSON)",
+  "fetched_at": "2026-12-03T04:48:51Z",
+  "note": "Verified offline blocklist of FDA-approved oncology and common reference drugs. Used deterministically by bio/chem verifiers (zero network in CI) so copied approved drugs cannot be claimed as novel small-molecule discoveries.",
+  "count": 60,
+  "drugs": [
+    {
+      "name": "imatinib",
+      "category": "oncology",
+      "pubchem_cid": 5291,
+      "inchikey": "KTUFNOKKBVMGRW-UHFFFAOYSA-N",
+      "inchikey_connectivity": "KTUFNOKKBVMGRW",
+      "connectivity_smiles": "CC1=C(C=C(C=C1)NC(=O)C2=CC=C(C=C2)CN3CCN(CC3)C)NC4=NC=CC(=N4)C5=CN=CC=C5"
+    },
+    {
+      "name": "erlotinib",
+      "category": "oncology",
+      "pubchem_cid": 176870,
+      "inchikey": "AAKJLRGGTJKAMG-UHFFFAOYSA-N",
+      "inchikey_connectivity": "AAKJLRGGTJKAMG",
+      "connectivity_smiles": "COCCOC1=C(C=C2C(=C1)C(=NC=N2)NC3=CC=CC(=C3)C#C)OCCOC"
+    },
+    {
+      "name": "gefitinib",
+      "category": "oncology",
+      "pubchem_cid": 123631,
+      "inchikey": "XGALLCVXEZPNRQ-UHFFFAOYSA-N",
+      "inchikey_connectivity": "XGALLCVXEZPNRQ",
+      "connectivity_smiles": "COC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)OCCCN4CCOCC4"
+    },
+    {
+      "name": "osimertinib",
+      "category": "oncology",
+      "pubchem_cid": 71496458,
+      "inchikey": "DUYJMQONPNNFPI-UHFFFAOYSA-N",
+      "inchikey_connectivity": "DUYJMQONPNNFPI",
+      "connectivity_smiles": "CN1C=C(C2=CC=CC=C21)C3=NC(=NC=C3)NC4=C(C=C(C(=C4)NC(=O)C=C)N(C)CCN(C)C)OC"
+    },
+    {
+      "name": "sotorasib",
+      "category": "oncology",
+      "pubchem_cid": 137278711,
+      "inchikey": "NXQKSXLFSAEQCZ-SFHVURJKSA-N",
+      "inchikey_connectivity": "NXQKSXLFSAEQCZ",
+      "connectivity_smiles": "CC1CN(CCN1C2=NC(=O)N(C3=NC(=C(C=C32)F)C4=C(C=CC=C4F)O)C5=C(C=CN=C5C(C)C)C)C(=O)C=C"
+    },
+    {
+      "name": "adagrasib",
+      "category": "oncology",
+      "pubchem_cid": 138611145,
+      "inchikey": "PEMUGDMSUDYLHU-ZEQRLZLVSA-N",
+      "inchikey_connectivity": "PEMUGDMSUDYLHU",
+      "connectivity_smiles": "CN1CCCC1COC2=NC3=C(CCN(C3)C4=CC=CC5=C4C(=CC=C5)Cl)C(=N2)N6CCN(C(C6)CC#N)C(=O)C(=C)F"
+    },
+    {
+      "name": "doxorubicin",
+      "category": "oncology",
+      "pubchem_cid": 31703,
+      "inchikey": "AOJJSUZBOXZQNB-TZSSRYMLSA-N",
+      "inchikey_connectivity": "AOJJSUZBOXZQNB",
+      "connectivity_smiles": "CC1C(C(CC(O1)OC2CC(CC3=C2C(=C4C(=C3O)C(=O)C5=C(C4=O)C(=CC=C5)OC)O)(C(=O)CO)O)N)O"
+    },
+    {
+      "name": "paclitaxel",
+      "category": "oncology",
+      "pubchem_cid": 36314,
+      "inchikey": "RCINICONZNJXQF-MZXODVADSA-N",
+      "inchikey_connectivity": "RCINICONZNJXQF",
+      "connectivity_smiles": "CC1=C2C(C(=O)C3(C(CC4C(C3C(C(C2(C)C)(CC1OC(=O)C(C(C5=CC=CC=C5)NC(=O)C6=CC=CC=C6)O)O)OC(=O)C7=CC=CC=C7)(CO4)OC(=O)C)O)C)OC(=O)C"
+    },
+    {
+      "name": "cisplatin",
+      "category": "oncology",
+      "pubchem_cid": 5702198,
+      "inchikey": "LXZZYRPGZAFOLE-UHFFFAOYSA-L",
+      "inchikey_connectivity": "LXZZYRPGZAFOLE",
+      "connectivity_smiles": "N.N.Cl[Pt]Cl"
+    },
+    {
+      "name": "carboplatin",
+      "category": "oncology",
+      "pubchem_cid": 426756,
+      "inchikey": "VSRXQHXAPYXROS-UHFFFAOYSA-N",
+      "inchikey_connectivity": "VSRXQHXAPYXROS",
+      "connectivity_smiles": "C1CC(C1)(C(=O)O)C(=O)O.[NH2-].[NH2-].[Pt+2]"
+    },
+    {
+      "name": "tamoxifen",
+      "category": "oncology",
+      "pubchem_cid": 2733526,
+      "inchikey": "NKANXQFJJICGDU-QPLCGJKRSA-N",
+      "inchikey_connectivity": "NKANXQFJJICGDU",
+      "connectivity_smiles": "CCC(=C(C1=CC=CC=C1)C2=CC=C(C=C2)OCCN(C)C)C3=CC=CC=C3"
+    },
+    {
+      "name": "olaparib",
+      "category": "oncology",
+      "pubchem_cid": 23725625,
+      "inchikey": "FDLYAMZZIXQODN-UHFFFAOYSA-N",
+      "inchikey_connectivity": "FDLYAMZZIXQODN",
+      "connectivity_smiles": "C1CC1C(=O)N2CCN(CC2)C(=O)C3=C(C=CC(=C3)CC4=NNC(=O)C5=CC=CC=C54)F"
+    },
+    {
+      "name": "venetoclax",
+      "category": "oncology",
+      "pubchem_cid": 49846579,
+      "inchikey": "LQBVNQSMGBZMKD-UHFFFAOYSA-N",
+      "inchikey_connectivity": "LQBVNQSMGBZMKD",
+      "connectivity_smiles": "CC1(CCC(=C(C1)C2=CC=C(C=C2)Cl)CN3CCN(CC3)C4=CC(=C(C=C4)C(=O)NS(=O)(=O)C5=CC(=C(C=C5)NCC6CCOCC6)[N+](=O)[O-])OC7=CN=C8C(=C7)C=CN8)C"
+    },
+    {
+      "name": "ibrutinib",
+      "category": "oncology",
+      "pubchem_cid": 24821094,
+      "inchikey": "XYFPWWZEPKGCCK-GOSISDBHSA-N",
+      "inchikey_connectivity": "XYFPWWZEPKGCCK",
+      "connectivity_smiles": "C=CC(=O)N1CCCC(C1)N2C3=NC=NC(=C3C(=N2)C4=CC=C(C=C4)OC5=CC=CC=C5)N"
+    },
+    {
+      "name": "trametinib",
+      "category": "oncology",
+      "pubchem_cid": 11707110,
+      "inchikey": "LIRYPHYGHXZJBZ-UHFFFAOYSA-N",
+      "inchikey_connectivity": "LIRYPHYGHXZJBZ",
+      "connectivity_smiles": "CC1=C2C(=C(N(C1=O)C)NC3=C(C=C(C=C3)I)F)C(=O)N(C(=O)N2C4=CC=CC(=C4)NC(=O)C)C5CC5"
+    },
+    {
+      "name": "vemurafenib",
+      "category": "oncology",
+      "pubchem_cid": 42611257,
+      "inchikey": "GPXBXXGIAQBQNI-UHFFFAOYSA-N",
+      "inchikey_connectivity": "GPXBXXGIAQBQNI",
+      "connectivity_smiles": "CCCS(=O)(=O)NC1=C(C(=C(C=C1)F)C(=O)C2=CNC3=C2C=C(C=N3)C4=CC=C(C=C4)Cl)F"
+    },
+    {
+      "name": "palbociclib",
+      "category": "oncology",
+      "pubchem_cid": 5330286,
+      "inchikey": "AHJRHEGDXFFMBM-UHFFFAOYSA-N",
+      "inchikey_connectivity": "AHJRHEGDXFFMBM",
+      "connectivity_smiles": "CC1=C(C(=O)N(C2=NC(=NC=C12)NC3=NC=C(C=C3)N4CCNCC4)C5CCCC5)C(=O)C"
+    },
+    {
+      "name": "fulvestrant",
+      "category": "oncology",
+      "pubchem_cid": 104741,
+      "inchikey": "VWUXBMIQPBEWFH-WCCTWKNTSA-N",
+      "inchikey_connectivity": "VWUXBMIQPBEWFH",
+      "connectivity_smiles": "CC12CCC3C(C1CCC2O)C(CC4=C3C=CC(=C4)O)CCCCCCCCCS(=O)CCCC(C(F)(F)F)(F)F"
+    },
+    {
+      "name": "methotrexate",
+      "category": "oncology",
+      "pubchem_cid": 126941,
+      "inchikey": "FBOZXECLQNJBKD-ZDUSSCGKSA-N",
+      "inchikey_connectivity": "FBOZXECLQNJBKD",
+      "connectivity_smiles": "CN(CC1=CN=C2C(=N1)C(=NC(=N2)N)N)C3=CC=C(C=C3)C(=O)NC(CCC(=O)O)C(=O)O"
+    },
+    {
+      "name": "fluorouracil",
+      "category": "oncology",
+      "pubchem_cid": 3385,
+      "inchikey": "GHASVSINZRGABV-UHFFFAOYSA-N",
+      "inchikey_connectivity": "GHASVSINZRGABV",
+      "connectivity_smiles": "C1=C(C(=O)NC(=O)N1)F"
+    },
+    {
+      "name": "temozolomide",
+      "category": "oncology",
+      "pubchem_cid": 5394,
+      "inchikey": "BPEGJWRSRHCHSN-UHFFFAOYSA-N",
+      "inchikey_connectivity": "BPEGJWRSRHCHSN",
+      "connectivity_smiles": "CN1C(=O)N2C=NC(=C2N=N1)C(=O)N"
+    },
+    {
+      "name": "sorafenib",
+      "category": "oncology",
+      "pubchem_cid": 216239,
+      "inchikey": "MLDQJTXFUGDVEO-UHFFFAOYSA-N",
+      "inchikey_connectivity": "MLDQJTXFUGDVEO",
+      "connectivity_smiles": "CNC(=O)C1=NC=CC(=C1)OC2=CC=C(C=C2)NC(=O)NC3=CC(=C(C=C3)Cl)C(F)(F)F"
+    },
+    {
+      "name": "sunitinib",
+      "category": "oncology",
+      "pubchem_cid": 5329102,
+      "inchikey": "WINHZLLDWRZWRT-ATVHPVEESA-N",
+      "inchikey_connectivity": "WINHZLLDWRZWRT",
+      "connectivity_smiles": "CCN(CC)CCNC(=O)C1=C(NC(=C1C)C=C2C3=C(C=CC(=C3)F)NC2=O)C"
+    },
+    {
+      "name": "lenvatinib",
+      "category": "oncology",
+      "pubchem_cid": 9823820,
+      "inchikey": "WOSKHXYHFSIKNG-UHFFFAOYSA-N",
+      "inchikey_connectivity": "WOSKHXYHFSIKNG",
+      "connectivity_smiles": "COC1=CC2=NC=CC(=C2C=C1C(=O)N)OC3=CC(=C(C=C3)NC(=O)NC4CC4)Cl"
+    },
+    {
+      "name": "capecitabine",
+      "category": "oncology",
+      "pubchem_cid": 60953,
+      "inchikey": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
+      "inchikey_connectivity": "GAGWJHPBXLXJQN",
+      "connectivity_smiles": "CCCCCOC(=O)NC1=NC(=O)N(C=C1F)C2C(C(C(O2)C)O)O"
+    },
+    {
+      "name": "gemcitabine",
+      "category": "oncology",
+      "pubchem_cid": 60750,
+      "inchikey": "SDUQYLNIPVEERB-QPPQHZFASA-N",
+      "inchikey_connectivity": "SDUQYLNIPVEERB",
+      "connectivity_smiles": "C1=CN(C(=O)N=C1N)C2C(C(C(O2)CO)O)(F)F"
+    },
+    {
+      "name": "docetaxel",
+      "category": "oncology",
+      "pubchem_cid": 148124,
+      "inchikey": "ZDZOTLJHXYCWBA-VCVYQWHSSA-N",
+      "inchikey_connectivity": "ZDZOTLJHXYCWBA",
+      "connectivity_smiles": "CC1=C2C(C(=O)C3(C(CC4C(C3C(C(C2(C)C)(CC1OC(=O)C(C(C5=CC=CC=C5)NC(=O)OC(C)(C)C)O)O)OC(=O)C6=CC=CC=C6)(CO4)OC(=O)C)O)C)O"
+    },
+    {
+      "name": "vincristine",
+      "category": "oncology",
+      "pubchem_cid": 5978,
+      "inchikey": "OGWKCGZFUXNPDA-XQKSVPLYSA-N",
+      "inchikey_connectivity": "OGWKCGZFUXNPDA",
+      "connectivity_smiles": "CCC1(CC2CC(C3=C(CCN(C2)C1)C4=CC=CC=C4N3)(C5=C(C=C6C(=C5)C78CCN9C7C(C=CC9)(C(C(C8N6C=O)(C(=O)OC)O)OC(=O)C)CC)OC)C(=O)OC)O"
+    },
+    {
+      "name": "etoposide",
+      "category": "oncology",
+      "pubchem_cid": 36462,
+      "inchikey": "VJJPUSNTGOMMGY-MRVIYFEKSA-N",
+      "inchikey_connectivity": "VJJPUSNTGOMMGY",
+      "connectivity_smiles": "CC1OCC2C(O1)C(C(C(O2)OC3C4COC(=O)C4C(C5=CC6=C(C=C35)OCO6)C7=CC(=C(C(=C7)OC)O)OC)O)O"
+    },
+    {
+      "name": "cyclophosphamide",
+      "category": "oncology",
+      "pubchem_cid": 2907,
+      "inchikey": "CMSMOCZEIVJLDB-UHFFFAOYSA-N",
+      "inchikey_connectivity": "CMSMOCZEIVJLDB",
+      "connectivity_smiles": "C1CNP(=O)(OC1)N(CCCl)CCCl"
+    },
+    {
+      "name": "oxaliplatin",
+      "category": "oncology",
+      "pubchem_cid": 9887053,
+      "inchikey": "DRMCATBEKSVAPL-BNTLRKBRSA-N",
+      "inchikey_connectivity": "DRMCATBEKSVAPL",
+      "connectivity_smiles": "C1CCC(C(C1)[NH-])[NH-].C(=O)(C(=O)O)O.[Pt+2]"
+    },
+    {
+      "name": "dasatinib",
+      "category": "oncology",
+      "pubchem_cid": 3062316,
+      "inchikey": "ZBNZXTGUTAYRHI-UHFFFAOYSA-N",
+      "inchikey_connectivity": "ZBNZXTGUTAYRHI",
+      "connectivity_smiles": "CC1=C(C(=CC=C1)Cl)NC(=O)C2=CN=C(S2)NC3=CC(=NC(=N3)C)N4CCN(CC4)CCO"
+    },
+    {
+      "name": "nilotinib",
+      "category": "oncology",
+      "pubchem_cid": 644241,
+      "inchikey": "HHZIURLSWUIHRB-UHFFFAOYSA-N",
+      "inchikey_connectivity": "HHZIURLSWUIHRB",
+      "connectivity_smiles": "CC1=C(C=C(C=C1)C(=O)NC2=CC(=CC(=C2)C(F)(F)F)N3C=C(N=C3)C)NC4=NC=CC(=N4)C5=CN=CC=C5"
+    },
+    {
+      "name": "crizotinib",
+      "category": "oncology",
+      "pubchem_cid": 11626560,
+      "inchikey": "KTEIFNKAUNYNJU-GFCCVEGCSA-N",
+      "inchikey_connectivity": "KTEIFNKAUNYNJU",
+      "connectivity_smiles": "CC(C1=C(C=CC(=C1Cl)F)Cl)OC2=C(N=CC(=C2)C3=CN(N=C3)C4CCNCC4)N"
+    },
+    {
+      "name": "alectinib",
+      "category": "oncology",
+      "pubchem_cid": 49806720,
+      "inchikey": "KDGFLJKFZUIJMX-UHFFFAOYSA-N",
+      "inchikey_connectivity": "KDGFLJKFZUIJMX",
+      "connectivity_smiles": "CCC1=CC2=C(C=C1N3CCC(CC3)N4CCOCC4)C(C5=C(C2=O)C6=C(N5)C=C(C=C6)C#N)(C)C"
+    },
+    {
+      "name": "ruxolitinib",
+      "category": "oncology",
+      "pubchem_cid": 25126798,
+      "inchikey": "HFNKQEVNSGCOJV-OAHLLOKOSA-N",
+      "inchikey_connectivity": "HFNKQEVNSGCOJV",
+      "connectivity_smiles": "C1CCC(C1)C(CC#N)N2C=C(C=N2)C3=C4C=CNC4=NC=N3"
+    },
+    {
+      "name": "dabrafenib",
+      "category": "oncology",
+      "pubchem_cid": 44462760,
+      "inchikey": "BFSMGDJOXZAERB-UHFFFAOYSA-N",
+      "inchikey_connectivity": "BFSMGDJOXZAERB",
+      "connectivity_smiles": "CC(C)(C)C1=NC(=C(S1)C2=NC(=NC=C2)N)C3=C(C(=CC=C3)NS(=O)(=O)C4=C(C=CC=C4F)F)F"
+    },
+    {
+      "name": "ribociclib",
+      "category": "oncology",
+      "pubchem_cid": 44631912,
+      "inchikey": "RHXHGRAEPCAFML-UHFFFAOYSA-N",
+      "inchikey_connectivity": "RHXHGRAEPCAFML",
+      "connectivity_smiles": "CN(C)C(=O)C1=CC2=CN=C(N=C2N1C3CCCC3)NC4=NC=C(C=C4)N5CCNCC5"
+    },
+    {
+      "name": "abemaciclib",
+      "category": "oncology",
+      "pubchem_cid": 46220502,
+      "inchikey": "UZWDCWONPYILKI-UHFFFAOYSA-N",
+      "inchikey_connectivity": "UZWDCWONPYILKI",
+      "connectivity_smiles": "CCN1CCN(CC1)CC2=CN=C(C=C2)NC3=NC=C(C(=N3)C4=CC5=C(C(=C4)F)N=C(N5C(C)C)C)F"
+    },
+    {
+      "name": "enzalutamide",
+      "category": "oncology",
+      "pubchem_cid": 15951529,
+      "inchikey": "WXCXUHSOUPDCQV-UHFFFAOYSA-N",
+      "inchikey_connectivity": "WXCXUHSOUPDCQV",
+      "connectivity_smiles": "CC1(C(=O)N(C(=S)N1C2=CC(=C(C=C2)C(=O)NC)F)C3=CC(=C(C=C3)C#N)C(F)(F)F)C"
+    },
+    {
+      "name": "abiraterone",
+      "category": "oncology",
+      "pubchem_cid": 132971,
+      "inchikey": "GZOSMCIZMLWJML-VJLLXTKPSA-N",
+      "inchikey_connectivity": "GZOSMCIZMLWJML",
+      "connectivity_smiles": "CC12CCC(CC1=CCC3C2CCC4(C3CC=C4C5=CN=CC=C5)C)O"
+    },
+    {
+      "name": "letrozole",
+      "category": "oncology",
+      "pubchem_cid": 3902,
+      "inchikey": "HPJKCIUCZWXJDR-UHFFFAOYSA-N",
+      "inchikey_connectivity": "HPJKCIUCZWXJDR",
+      "connectivity_smiles": "C1=CC(=CC=C1C#N)C(C2=CC=C(C=C2)C#N)N3C=NC=N3"
+    },
+    {
+      "name": "anastrozole",
+      "category": "oncology",
+      "pubchem_cid": 2187,
+      "inchikey": "YBBLVLTVTVSKRW-UHFFFAOYSA-N",
+      "inchikey_connectivity": "YBBLVLTVTVSKRW",
+      "connectivity_smiles": "CC(C)(C#N)C1=CC(=CC(=C1)CN2C=NC=N2)C(C)(C)C#N"
+    },
+    {
+      "name": "bortezomib",
+      "category": "oncology",
+      "pubchem_cid": 387447,
+      "inchikey": "GXJABQQUPOEUTA-RDJZCZTQSA-N",
+      "inchikey_connectivity": "GXJABQQUPOEUTA",
+      "connectivity_smiles": "B(C(CC(C)C)NC(=O)C(CC1=CC=CC=C1)NC(=O)C2=NC=CN=C2)(O)O"
+    },
+    {
+      "name": "lenalidomide",
+      "category": "oncology",
+      "pubchem_cid": 216326,
+      "inchikey": "GOTYRUGSSMKFNF-UHFFFAOYSA-N",
+      "inchikey_connectivity": "GOTYRUGSSMKFNF",
+      "connectivity_smiles": "C1CC(=O)NC(=O)C1N2CC3=C(C2=O)C=CC=C3N"
+    },
+    {
+      "name": "cabozantinib",
+      "category": "oncology",
+      "pubchem_cid": 25102847,
+      "inchikey": "ONIQOQHATWINJY-UHFFFAOYSA-N",
+      "inchikey_connectivity": "ONIQOQHATWINJY",
+      "connectivity_smiles": "COC1=CC2=C(C=CN=C2C=C1OC)OC3=CC=C(C=C3)NC(=O)C4(CC4)C(=O)NC5=CC=C(C=C5)F"
+    },
+    {
+      "name": "regorafenib",
+      "category": "oncology",
+      "pubchem_cid": 11167602,
+      "inchikey": "FNHKPVJBJVTLMP-UHFFFAOYSA-N",
+      "inchikey_connectivity": "FNHKPVJBJVTLMP",
+      "connectivity_smiles": "CNC(=O)C1=NC=CC(=C1)OC2=CC(=C(C=C2)NC(=O)NC3=CC(=C(C=C3)Cl)C(F)(F)F)F"
+    },
+    {
+      "name": "irinotecan",
+      "category": "oncology",
+      "pubchem_cid": 60838,
+      "inchikey": "UWKQSNNFCGGAFS-XIFFEERXSA-N",
+      "inchikey_connectivity": "UWKQSNNFCGGAFS",
+      "connectivity_smiles": "CCC1=C2CN3C(=CC4=C(C3=O)COC(=O)C4(CC)O)C2=NC5=C1C=C(C=C5)OC(=O)N6CCC(CC6)N7CCCCC7"
+    },
+    {
+      "name": "aspirin",
+      "category": "reference_fda",
+      "pubchem_cid": 2244,
+      "inchikey": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+      "inchikey_connectivity": "BSYNRYMUTXBXSQ",
+      "connectivity_smiles": "CC(=O)OC1=CC=CC=C1C(=O)O"
+    },
+    {
+      "name": "ibuprofen",
+      "category": "reference_fda",
+      "pubchem_cid": 3672,
+      "inchikey": "HEFNNWSXXWATRW-UHFFFAOYSA-N",
+      "inchikey_connectivity": "HEFNNWSXXWATRW",
+      "connectivity_smiles": "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O"
+    },
+    {
+      "name": "acetaminophen",
+      "category": "reference_fda",
+      "pubchem_cid": 1983,
+      "inchikey": "RZVAJINKPMORJF-UHFFFAOYSA-N",
+      "inchikey_connectivity": "RZVAJINKPMORJF",
+      "connectivity_smiles": "CC(=O)NC1=CC=C(C=C1)O"
+    },
+    {
+      "name": "metformin",
+      "category": "reference_fda",
+      "pubchem_cid": 4091,
+      "inchikey": "XZWYZXLIPXDOLR-UHFFFAOYSA-N",
+      "inchikey_connectivity": "XZWYZXLIPXDOLR",
+      "connectivity_smiles": "CN(C)C(=N)N=C(N)N"
+    },
+    {
+      "name": "caffeine",
+      "category": "reference_fda",
+      "pubchem_cid": 2519,
+      "inchikey": "RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+      "inchikey_connectivity": "RYYVLZVUVIJVGH",
+      "connectivity_smiles": "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
+    },
+    {
+      "name": "ciprofloxacin",
+      "category": "reference_fda",
+      "pubchem_cid": 2764,
+      "inchikey": "MYSWGUAQZAJSOK-UHFFFAOYSA-N",
+      "inchikey_connectivity": "MYSWGUAQZAJSOK",
+      "connectivity_smiles": "C1CC1N2C=C(C(=O)C3=CC(=C(C=C32)N4CCNCC4)F)C(=O)O"
+    },
+    {
+      "name": "sildenafil",
+      "category": "reference_fda",
+      "pubchem_cid": 135398744,
+      "inchikey": "BNRNXUUZRGQAQC-UHFFFAOYSA-N",
+      "inchikey_connectivity": "BNRNXUUZRGQAQC",
+      "connectivity_smiles": "CCCC1=NN(C2=C1N=C(NC2=O)C3=C(C=CC(=C3)S(=O)(=O)N4CCN(CC4)C)OCC)C"
+    },
+    {
+      "name": "oseltamivir",
+      "category": "reference_fda",
+      "pubchem_cid": 65028,
+      "inchikey": "VSZGPKBBMSAYNT-RRFJBIMHSA-N",
+      "inchikey_connectivity": "VSZGPKBBMSAYNT",
+      "connectivity_smiles": "CCC(CC)OC1C=C(CC(C1NC(=O)C)N)C(=O)OCC"
+    },
+    {
+      "name": "atorvastatin",
+      "category": "reference_fda",
+      "pubchem_cid": 60823,
+      "inchikey": "XUKUURHRXDUEBC-KAYWLYCHSA-N",
+      "inchikey_connectivity": "XUKUURHRXDUEBC",
+      "connectivity_smiles": "CC(C)C1=C(C(=C(N1CCC(CC(CC(=O)O)O)O)C2=CC=C(C=C2)F)C3=CC=CC=C3)C(=O)NC4=CC=CC=C4"
+    },
+    {
+      "name": "rapamycin",
+      "category": "reference_fda",
+      "pubchem_cid": 5284616,
+      "inchikey": "QFJCIRLUMZQUOT-HPLJOQBZSA-N",
+      "inchikey_connectivity": "QFJCIRLUMZQUOT",
+      "connectivity_smiles": "CC1CCC2CC(C(=CC=CC=CC(CC(C(=O)C(C(C(=CC(C(=O)CC(OC(=O)C3CCCCN3C(=O)C(=O)C1(O2)O)C(C)CC4CCC(C(C4)OC)O)C)C)O)OC)C)C)C)OC"
+    },
+    {
+      "name": "dexamethasone",
+      "category": "reference_fda",
+      "pubchem_cid": 5743,
+      "inchikey": "UREBDLICKHMUKA-CXSFZGCWSA-N",
+      "inchikey_connectivity": "UREBDLICKHMUKA",
+      "connectivity_smiles": "CC1CC2C3CCC4=CC(=O)C=CC4(C3(C(CC2(C1(C(=O)CO)O)C)O)F)C"
+    },
+    {
+      "name": "remdesivir",
+      "category": "reference_fda",
+      "pubchem_cid": 121304016,
+      "inchikey": "RWWYLEGWBNMMLJ-YSOARWBDSA-N",
+      "inchikey_connectivity": "RWWYLEGWBNMMLJ",
+      "connectivity_smiles": "CCC(CC)COC(=O)C(C)NP(=O)(OCC1C(C(C(O1)(C#N)C2=CC=C3N2N=CN=C3N)O)O)OC4=CC=CC=C4"
+    }
+  ]
+}

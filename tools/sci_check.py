@@ -63,6 +63,7 @@ from typing import Any
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCAN_ROOTS = ("submissions",)
 SELFTEST_DIR = "verifiers/chem-bio/selftest"
+KNOWN_DRUGS_PATH = ROOT / "verifiers" / "chem-bio" / "known_drugs_inchikeys.json"
 MAX_BYTES = 5 * 1024 * 1024
 MAX_RECORDS = 10_000
 MAX_ATOMS = 250_000
@@ -153,6 +154,60 @@ def kind_of(path: pathlib.Path) -> str | None:
 
 # --------------------------------------------------------------------------- chemistry
 _CHEM_CACHE: dict[str, Any] = {}
+_KNOWN_DRUGS_CACHE: dict[str, Any] = {}
+
+
+def load_known_drugs(path: pathlib.Path | None = None) -> dict[str, dict[str, dict[str, Any]]]:
+    """Load the verified offline FDA/oncology drug InChIKey blocklist (zero network)."""
+    target = path or KNOWN_DRUGS_PATH
+    cache_key = str(target.resolve())
+    if cache_key in _KNOWN_DRUGS_CACHE:
+        return _KNOWN_DRUGS_CACHE[cache_key]
+    by_ik: dict[str, dict[str, Any]] = {}
+    by_conn: dict[str, dict[str, Any]] = {}
+    by_smi: dict[str, dict[str, Any]] = {}
+    if target.is_file():
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+            for row in raw.get("drugs", []):
+                if not isinstance(row, dict):
+                    continue
+                ik = str(row.get("inchikey") or "").strip().upper()
+                conn = str(row.get("inchikey_connectivity") or (ik.split("-")[0] if ik else "")).strip().upper()
+                smi = str(row.get("connectivity_smiles") or "").strip()
+                if ik:
+                    by_ik[ik] = row
+                if conn:
+                    by_conn[conn] = row
+                if smi:
+                    by_smi[smi] = row
+        except (OSError, json.JSONDecodeError):
+            pass
+    tables = {"by_inchikey": by_ik, "by_connectivity": by_conn, "by_smiles": by_smi}
+    _KNOWN_DRUGS_CACHE[cache_key] = tables
+    return tables
+
+
+def lookup_known_drug(
+    *,
+    inchikey: str | None = None,
+    smiles: str | None = None,
+    path: pathlib.Path | None = None,
+) -> dict[str, Any] | None:
+    """Offline novelty lookup against verifiers/chem-bio/known_drugs_inchikeys.json."""
+    tables = load_known_drugs(path=path)
+    if inchikey:
+        ik = str(inchikey).strip().upper()
+        if ik in tables["by_inchikey"]:
+            return tables["by_inchikey"][ik]
+        conn = ik.split("-")[0] if "-" in ik else ik[:14]
+        if len(conn) == 14 and conn in tables["by_connectivity"]:
+            return tables["by_connectivity"][conn]
+    if smiles:
+        s = str(smiles).strip()
+        if s in tables["by_smiles"]:
+            return tables["by_smiles"][s]
+    return None
 
 
 def _chem() -> dict[str, Any]:
@@ -265,7 +320,7 @@ def _ring_sizes(mol: Any) -> list[int]:
     return [len(r) for r in mol.GetRingInfo().AtomRings()]
 
 
-def check_molecule(mol: Any, allow_salts: bool = False) -> tuple[list[str], list[str], dict[str, Any]]:
+def check_molecule(mol: Any, allow_salts: bool = False, check_novelty: bool = False) -> tuple[list[str], list[str], dict[str, Any]]:
     """Hard errors, warnings and metrics for one sanitized RDKit molecule."""
     K = _chem()
     C, rdMD = K["Chem"], K["rdMD"]
@@ -332,7 +387,91 @@ def check_molecule(mol: Any, allow_salts: bool = False) -> tuple[list[str], list
         warns.append("strained 3/4-membered ring")
     if m["formal_charge"]:
         warns.append(f"net formal charge {m['formal_charge']:+d}")
+    known = lookup_known_drug(inchikey=m.get("inchikey"), smiles=m.get("canonical_smiles"))
+    if known:
+        m["known_drug_match"] = {
+            "name": known.get("name"),
+            "category": known.get("category"),
+            "inchikey": known.get("inchikey"),
+            "pubchem_cid": known.get("pubchem_cid"),
+        }
+        msg = f"KNOWN_DRUG_COPY: matches approved drug '{known.get('name')}' ({known.get('inchikey')})"
+        if check_novelty:
+            errors.append(msg + "; copying an existing approved drug cannot be claimed as a novel discovery")
+        else:
+            warns.append(msg)
     return errors, warns, m
+
+
+def check_smiles_string(
+    smiles: str,
+    *,
+    allow_salts: bool = False,
+    check_novelty: bool = True,
+    require_rdkit: bool | None = None,
+) -> tuple[bool | None, str, str, dict[str, Any]]:
+    """Validate a single SMILES string with RDKit (when available) + offline known-drug blocklist.
+
+    Returns `(ok_or_None, reason_code, detail, metrics)`:
+      - When RDKit is installed: `ok` is True/False (full valence, sanitize, radicals, salts, PAINS, SA, novelty).
+      - When RDKit is missing and `require_rdkit` (or `UNSOLVED_REQUIRE_CHEMBIO=1`) is set:
+        FAILS CLOSED with `(False, "MISSING_RDKIT_DEPENDENCY", ...)`.
+      - When RDKit is missing and not strictly required: still blocks exact known-drug SMILES copies,
+        otherwise returns `(None, "RDKIT_UNAVAILABLE", ...)`.
+    """
+    strict = (os.environ.get("UNSOLVED_REQUIRE_CHEMBIO") == "1") if require_rdkit is None else bool(require_rdkit)
+    s = str(smiles or "").strip()
+    if not s:
+        return False, "INVALID_SMILES_EMPTY", "SMILES string is empty.", {}
+
+    try:
+        C = _chem()["Chem"]
+    except MissingDependency as exc:
+        if check_novelty:
+            known = lookup_known_drug(smiles=s)
+            if known:
+                return (
+                    False,
+                    "KNOWN_DRUG_COPY",
+                    f"Matches known approved drug '{known.get('name')}' ({known.get('inchikey')}).",
+                    {"known_drug_match": known, "rdkit_checked": False},
+                )
+        if strict:
+            return (
+                False,
+                "MISSING_RDKIT_DEPENDENCY",
+                f"Fail-closed: {exc}",
+                {"rdkit_checked": False},
+            )
+        return None, "RDKIT_UNAVAILABLE", str(exc), {"rdkit_checked": False}
+
+    mol, parse_err = _rdkit_error(lambda: C.MolFromSmiles(s))
+    if mol is None:
+        return (
+            False,
+            "INVALID_SMILES_RDKIT",
+            f"RDKit failed to parse/sanitize SMILES: {parse_err or 'invalid valence/syntax'}",
+            {"rdkit_checked": True},
+        )
+    errs, warns, metrics = check_molecule(mol, allow_salts=allow_salts, check_novelty=check_novelty)
+    metrics["rdkit_checked"] = True
+    metrics["warnings"] = warns
+    if errs:
+        joined = "; ".join(errs)
+        if any("KNOWN_DRUG_COPY" in e for e in errs):
+            code = "KNOWN_DRUG_COPY"
+        elif any("PAINS" in e for e in errs):
+            code = "PAINS_ALERT"
+        elif any("synthetic accessibility" in e.lower() for e in errs):
+            code = "SA_SCORE_EXCEEDED"
+        elif any("radical" in e.lower() for e in errs):
+            code = "RADICAL_REJECTED"
+        elif any("disconnected fragments" in e.lower() for e in errs):
+            code = "SALT_OR_MIXTURE_REJECTED"
+        else:
+            code = "RDKIT_VALIDATION_FAILED"
+        return False, code, joined, metrics
+    return True, "RDKIT_SMILES_OK", f"RDKit verified ({metrics.get('inchikey')}, QED={metrics.get('qed')}, SA={metrics.get('sa_score')}).", metrics
 
 
 def check_chem(path: pathlib.Path, res: SciResult, allow_salts: bool = False) -> None:

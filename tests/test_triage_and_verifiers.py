@@ -220,40 +220,127 @@ class TestSixDomainVerifierPlugins(unittest.TestCase):
             self.assertFalse(res.points_eligible, f"{pid} must not be points_eligible")
 
     def test_pilot2_bio_cellgemma_depmap_and_flusight(self) -> None:
+        from unittest import mock
+        from verifiers import bio_cellgemma as bcg
+
         plugin = resolve_plugin("BIO-0001")
         with tempfile.TemporaryDirectory() as td:
             tmp = pathlib.Path(td)
-            # DepMap strong correlation beating 0.65 record
-            dm = tmp / "depmap.json"
-            dm.write_text(
+
+            # 1. Self-supplied `observed` ground truth MUST FAIL CLOSED
+            fake_obs = tmp / "fake_obs.json"
+            fake_obs.write_text(
                 json.dumps({
                     "benchmark": "depmap",
                     "observed": [0.1, 0.25, 0.4, 0.6, 0.85, 0.95],
-                    "predicted": [0.12, 0.22, 0.42, 0.58, 0.83, 0.96],
-                    "record_threshold": 0.65,
+                    "predicted": [0.1, 0.25, 0.4, 0.6, 0.85, 0.95],
                 }),
                 encoding="utf-8",
             )
-            r_dm = plugin.verify("BIO-0001", dm)
-            self.assertEqual(r_dm.verdict, "PASS")
-            self.assertTrue(r_dm.can_mark_solved)
-            self.assertGreater(r_dm.metric_value or 0.0, 0.95)
+            r_fake = plugin.verify("BIO-0001", fake_obs)
+            self.assertEqual(r_fake.verdict, "FAIL")
+            self.assertFalse(r_fake.can_mark_solved)
+            self.assertEqual(r_fake.details.get("reason_code"), "SELF_SUPPLIED_GROUND_TRUTH")
 
-            # FluSight using existing real baseline submission
+            # 2. Contributor-supplied `record_threshold` MUST FAIL CLOSED
+            fake_thr = tmp / "fake_thr.json"
+            fake_thr.write_text(
+                json.dumps({
+                    "benchmark": "depmap",
+                    "predicted": [0.1] * 24,
+                    "record_threshold": -1.0,
+                }),
+                encoding="utf-8",
+            )
+            r_thr = plugin.verify("BIO-0001", fake_thr)
+            self.assertEqual(r_thr.verdict, "FAIL")
+            self.assertFalse(r_thr.can_mark_solved)
+            self.assertEqual(r_thr.details.get("reason_code"), "FORBIDDEN_THRESHOLD_OVERRIDE")
+
+            # 3. Missing locked repo reference under verifiers/data/ MUST FAIL CLOSED
+            no_ref = tmp / "no_ref.json"
+            no_ref.write_text(json.dumps({"benchmark": "depmap", "predicted": [0.1 * i for i in range(24)]}), encoding="utf-8")
+            r_noref = plugin.verify("BIO-0001", no_ref)
+            self.assertEqual(r_noref.verdict, "FAIL")
+            self.assertFalse(r_noref.can_mark_solved)
+            self.assertEqual(r_noref.details.get("reason_code"), "MISSING_LOCKED_DEPMAP_REFERENCE")
+
+            # 4. With a locked reference (n=24): memorization (r>=0.999) is REJECTED; genuine strong model PASSES
+            locked_dir = tmp / "locked_data"
+            locked_dir.mkdir()
+            obs_24 = [round(-1.2 + 0.1 * i + (0.04 if i % 3 == 0 else -0.03), 4) for i in range(24)]
+            (locked_dir / "depmap_bio-0001.json").write_text(
+                json.dumps({"observed": obs_24, "record_threshold": 0.72, "spearman_floor": 0.65}),
+                encoding="utf-8",
+            )
+            with mock.patch.object(bcg, "LOCKED_DATA_DIR", locked_dir):
+                # 4a. Memorized / leaked exact copy -> REJECTED
+                mem_sub = tmp / "depmap_mem.json"
+                mem_sub.write_text(json.dumps({"benchmark": "depmap", "predicted": obs_24}), encoding="utf-8")
+                r_mem = plugin.verify("BIO-0001", mem_sub)
+                self.assertEqual(r_mem.verdict, "FAIL")
+                self.assertFalse(r_mem.can_mark_solved)
+                self.assertEqual(r_mem.details.get("reason_code"), "SUSPECTED_MEMORIZATION_OR_LEAKAGE")
+
+                # 4b. Realistic non-memorized prediction beating r > 0.72 and rho > 0.65 -> PASS
+                noisy_pred = [round(v + (0.18 if i % 2 == 0 else -0.15), 4) for i, v in enumerate(obs_24)]
+                good_sub = tmp / "depmap_good.json"
+                good_sub.write_text(json.dumps({"benchmark": "depmap", "predicted": noisy_pred}), encoding="utf-8")
+                r_good = plugin.verify("BIO-0001", good_sub)
+                self.assertEqual(r_good.verdict, "PASS")
+                self.assertTrue(r_good.can_mark_solved)
+                self.assertGreater(r_good.details["pearson_r"], 0.72)
+                self.assertGreater(r_good.details["spearman_rho"], 0.65)
+                self.assertLess(r_good.details["pearson_r"], 0.999)
+
+            # 5. FluSight: fake `ground_truth` REJECTED; real dev-set baseline passes dev check
+            #    but NEVER marks HLTH-0001 solved (is_intermediate_or_modified=True)
+            fake_gt = tmp / "fake_gt.json"
+            fake_gt.write_text(
+                json.dumps({
+                    "benchmark": "flusight",
+                    "ground_truth": [{"week": "2026-W01", "cases": 10}],
+                    "predictions": [{"week": "2026-W01", "q05": 8, "q25": 9, "median": 10, "q75": 11, "q95": 12}],
+                }),
+                encoding="utf-8",
+            )
+            r_fgt = plugin.verify("HLTH-0001", fake_gt)
+            self.assertEqual(r_fgt.verdict, "FAIL")
+            self.assertFalse(r_fgt.can_mark_solved)
+            self.assertEqual(r_fgt.details.get("reason_code"), "FORBIDDEN_GROUND_TRUTH_OVERRIDE")
+
             flusight_sample = ROOT / "verifiers" / "hlth-0001-nowcasting" / "example_baseline_submission.json"
             r_flu = plugin.verify("HLTH-0001", flusight_sample)
-            self.assertEqual(r_flu.verdict, "PASS")
+            self.assertTrue(r_flu.details.get("dev_set_baseline_passed"))
+            self.assertTrue(r_flu.is_intermediate_or_modified)
+            self.assertFalse(r_flu.can_mark_solved)
             self.assertLess(r_flu.metric_value or 99.0, 25.0)
 
     def test_pilot2_bio_cellgemma_smiles_sanity_precheck(self) -> None:
+        import os
+        import re
+        from unittest import mock
         from verifiers.bio_cellgemma import validate_smiles
+        sys.path.insert(0, str(ROOT / "tools"))
+        import sci_check  # noqa: E402
 
-        # Valid small-molecule SMILES (aspirin, salt, two-digit ring closure)
+        # 0. Verified offline PubChem known-drug blocklist integrity
+        blocklist_path = ROOT / "verifiers" / "chem-bio" / "known_drugs_inchikeys.json"
+        self.assertTrue(blocklist_path.is_file())
+        bl = json.loads(blocklist_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(bl["count"], 50)
+        ik_re = re.compile(r"^[A-Z]{14}-[A-Z]{10}-[A-Z]$")
+        for row in bl["drugs"]:
+            self.assertRegex(row["inchikey"], ik_re)
+            self.assertGreater(int(row["pubchem_cid"]), 0)
+        imatinib = next(d for d in bl["drugs"] if d["name"] == "imatinib")
+
+        # 1. Valid small-molecule SMILES (aspirin, salt, two-digit ring closure)
         for good_smi in ("CC(=O)Oc1ccccc1C(=O)O", "[Na+].[Cl-]", "C%10CCCCC%10"):
             ok, code, _ = validate_smiles(good_smi)
             self.assertTrue(ok, f"Expected valid SMILES for {good_smi}, got {code}")
 
-        # Malformed SMILES rejected offline with explicit reason codes
+        # 2. Malformed SMILES rejected offline with explicit reason codes
         bad_cases = [
             ("", "INVALID_SMILES_EMPTY"),
             ("C1CCC", "INVALID_SMILES_RING_CLOSURE"),
@@ -267,39 +354,144 @@ class TestSixDomainVerifierPlugins(unittest.TestCase):
             self.assertFalse(ok)
             self.assertEqual(code, expected_code)
 
-        # End-to-end pre-check blocks malformed SMILES before DepMap scoring
         plugin = resolve_plugin("BIO-0001")
         with tempfile.TemporaryDirectory() as td:
-            bad_sub = pathlib.Path(td) / "bad_mol.json"
-            bad_sub.write_text(
-                json.dumps({
-                    "benchmark": "depmap",
-                    "smiles": "C1CCC",
-                    "observed": [0.1, 0.25, 0.4, 0.6, 0.85, 0.95],
-                    "predicted": [0.12, 0.22, 0.42, 0.58, 0.83, 0.96],
-                }),
-                encoding="utf-8",
-            )
+            tmp = pathlib.Path(td)
+
+            # 3. Malformed SMILES blocked before scoring
+            bad_sub = tmp / "bad_mol.json"
+            bad_sub.write_text(json.dumps({"benchmark": "depmap", "smiles": "C1CCC", "predicted": [0.1] * 24}), encoding="utf-8")
             r = plugin.verify("BIO-0001", bad_sub)
             self.assertEqual(r.verdict, "FAIL")
             self.assertEqual(r.metric_name, "smiles_sanity_check")
             self.assertEqual(r.details.get("reason_code"), "INVALID_SMILES_RING_CLOSURE")
 
+            # 4. Known approved-drug copy (imatinib InChIKey or connectivity SMILES) BLOCKED offline
+            drug_copy = tmp / "imatinib_copy.json"
+            drug_copy.write_text(
+                json.dumps({"smiles": imatinib["connectivity_smiles"], "inchikey": imatinib["inchikey"]}),
+                encoding="utf-8",
+            )
+            r_copy = plugin.verify("BIO-0001", drug_copy)
+            self.assertEqual(r_copy.verdict, "FAIL")
+            self.assertFalse(r_copy.can_mark_solved)
+            self.assertEqual(r_copy.details.get("reason_code"), "KNOWN_DRUG_COPY")
+
+            # 5. Missing RDKit when UNSOLVED_REQUIRE_CHEMBIO=1 MUST FAIL CLOSED
+            novel_sub = tmp / "novel.json"
+            novel_sub.write_text(json.dumps({"smiles": "CCOC(=O)c1ccncc1C"}), encoding="utf-8")
+            with (
+                mock.patch.dict(os.environ, {"UNSOLVED_REQUIRE_CHEMBIO": "1"}),
+                mock.patch.object(sci_check, "_chem", side_effect=sci_check.MissingDependency("RDKit not installed")),
+            ):
+                r_nord = plugin.verify("BIO-0001", novel_sub)
+            self.assertEqual(r_nord.verdict, "FAIL")
+            self.assertFalse(r_nord.can_mark_solved)
+            self.assertEqual(r_nord.details.get("reason_code"), "MISSING_RDKIT_DEPENDENCY")
+
+            # 6. Pentavalent carbon & PAINS SMILES rejected by RDKit (real RDKit in CI, or mocked check_smiles_string offline)
+            pains_sub = tmp / "pains.json"
+            pains_sub.write_text(json.dumps({"smiles": "O=C1NC(=S)S/C1=C\\c1ccccc1"}), encoding="utf-8")
+            penta_sub = tmp / "penta.json"
+            penta_sub.write_text(json.dumps({"smiles": "C(C)(C)(C)(C)(C)"}), encoding="utf-8")
+            if sci_check.deps_status().get("rdkit"):
+                r_pains = plugin.verify("BIO-0001", pains_sub)
+                self.assertEqual(r_pains.verdict, "FAIL")
+                self.assertEqual(r_pains.details.get("reason_code"), "PAINS_ALERT")
+                r_penta = plugin.verify("BIO-0001", penta_sub)
+                self.assertEqual(r_penta.verdict, "FAIL")
+                self.assertEqual(r_penta.details.get("reason_code"), "INVALID_SMILES_RDKIT")
+            else:
+                with mock.patch.object(
+                    sci_check,
+                    "check_smiles_string",
+                    return_value=(False, "PAINS_ALERT", "PAINS pan-assay interference alert", {"rdkit_checked": True}),
+                ):
+                    r_pains = plugin.verify("BIO-0001", pains_sub)
+                self.assertEqual(r_pains.verdict, "FAIL")
+                self.assertEqual(r_pains.details.get("reason_code"), "PAINS_ALERT")
+
     def test_chem_materials_lennard_jones_exact(self) -> None:
+        import os
+        from unittest import mock
+        from verifiers.chem_materials import LJ_REFERENCE_MINIMA
+        sys.path.insert(0, str(ROOT / "tools"))
+        import sci_check  # noqa: E402
+
         plugin = resolve_plugin("CHEM-0001")
+        self.assertIn(75, LJ_REFERENCE_MINIMA)
+        self.assertAlmostEqual(LJ_REFERENCE_MINIMA[75], -397.492331, places=6)
+
         # Equilateral triangle at r = 2^(1/6) gives exact global minimum E = -3.000000
         r_eq = 2.0 ** (1.0 / 6.0)
-        coords = [
+        coords_3 = [
             [0.0, 0.0, 0.0],
             [r_eq, 0.0, 0.0],
             [r_eq / 2.0, r_eq * math.sqrt(3.0) / 2.0, 0.0],
         ]
         with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td) / "lj3.json"
-            p.write_text(json.dumps({"coordinates": coords, "record_threshold": -2.5}), encoding="utf-8")
-            r = plugin.verify("CHEM-0001", p)
-            self.assertEqual(r.verdict, "PASS")
-            self.assertAlmostEqual(r.metric_value or 0.0, -3.0, places=5)
+            tmp = pathlib.Path(td)
+
+            # 1. Contributor-supplied `record_threshold` REJECTED
+            p_thr = tmp / "lj3_thr.json"
+            p_thr.write_text(json.dumps({"coordinates": coords_3, "record_threshold": -2.5}), encoding="utf-8")
+            r_thr = plugin.verify("CHEM-0001", p_thr)
+            self.assertEqual(r_thr.verdict, "FAIL")
+            self.assertFalse(r_thr.can_mark_solved)
+            self.assertEqual(r_thr.details.get("reason_code"), "FORBIDDEN_THRESHOLD_OVERRIDE")
+
+            # 2. Potential override `epsilon=100` REJECTED
+            p_eps = tmp / "lj3_eps.json"
+            p_eps.write_text(json.dumps({"coordinates": coords_3, "epsilon": 100.0}), encoding="utf-8")
+            r_eps = plugin.verify("CHEM-0001", p_eps)
+            self.assertEqual(r_eps.verdict, "FAIL")
+            self.assertFalse(r_eps.can_mark_solved)
+            self.assertEqual(r_eps.details.get("reason_code"), "FORBIDDEN_POTENTIAL_OVERRIDE")
+
+            # 3. Unlisted cluster size N=5 FAILS CLOSED (no -1.0 fallback!)
+            coords_5 = [[float(i) * 1.2, 0.0, 0.0] for i in range(5)]
+            p_5 = tmp / "lj5.json"
+            p_5.write_text(json.dumps({"coordinates": coords_5}), encoding="utf-8")
+            r_5 = plugin.verify("CHEM-0001", p_5)
+            self.assertEqual(r_5.verdict, "FAIL")
+            self.assertFalse(r_5.can_mark_solved)
+            self.assertEqual(r_5.details.get("reason_code"), "UNSUPPORTED_LJ_CLUSTER_SIZE")
+
+            # 4. Exact N=3 global minimum ties -3.000000 (does NOT strictly beat record)
+            p_3 = tmp / "lj3_exact.json"
+            p_3.write_text(json.dumps({"coordinates": coords_3}), encoding="utf-8")
+            r_3 = plugin.verify("CHEM-0001", p_3)
+            self.assertAlmostEqual(r_3.metric_value or 0.0, -3.0, places=5)
+            self.assertEqual(r_3.record_threshold, -3.0)
+            self.assertFalse(r_3.can_mark_solved)
+
+            # 5. N=75 is checked strictly against locked Cambridge global minimum -397.492331 (not -1.0!)
+            coords_75 = [[float(i % 5) * 1.5, float((i // 5) % 5) * 1.5, float(i // 25) * 1.5] for i in range(75)]
+            p_75 = tmp / "lj75.json"
+            p_75.write_text(json.dumps({"coordinates": coords_75}), encoding="utf-8")
+            r_75 = plugin.verify("CHEM-0001", p_75)
+            self.assertEqual(r_75.verdict, "FAIL")
+            self.assertFalse(r_75.can_mark_solved)
+            self.assertAlmostEqual(r_75.record_threshold or 0.0, -397.492331, places=6)
+
+            # 6. SMILES mode in chem_materials blocks known drug copy & fails closed without RDKit
+            bl = json.loads((ROOT / "verifiers" / "chem-bio" / "known_drugs_inchikeys.json").read_text(encoding="utf-8"))
+            imatinib = next(d for d in bl["drugs"] if d["name"] == "imatinib")
+            p_copy = tmp / "chem_copy.json"
+            p_copy.write_text(json.dumps({"smiles": imatinib["connectivity_smiles"]}), encoding="utf-8")
+            r_copy = plugin.verify("CHEM-0001", p_copy)
+            self.assertEqual(r_copy.verdict, "FAIL")
+            self.assertEqual(r_copy.details.get("reason_code"), "KNOWN_DRUG_COPY")
+
+            p_nov = tmp / "chem_nov.json"
+            p_nov.write_text(json.dumps({"smiles": "CCOC(=O)c1ccncc1C"}), encoding="utf-8")
+            with (
+                mock.patch.dict(os.environ, {"UNSOLVED_REQUIRE_CHEMBIO": "1"}),
+                mock.patch.object(sci_check, "_chem", side_effect=sci_check.MissingDependency("RDKit missing")),
+            ):
+                r_nord = plugin.verify("CHEM-0001", p_nov)
+            self.assertEqual(r_nord.verdict, "FAIL")
+            self.assertEqual(r_nord.details.get("reason_code"), "MISSING_RDKIT_DEPENDENCY")
 
     def test_physics_quantum_qldpc_and_thomson(self) -> None:
         plugin = resolve_plugin("PHYS-0001")

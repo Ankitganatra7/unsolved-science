@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Pilot 2 — Biology & Medicine Verifier Plugin (`verifiers/bio_cellgemma.py`).
+"""Pilot 2 — Hardened Fail-Closed Biology & Medicine Verifier Plugin (`verifiers/bio_cellgemma.py`).
 
-Supports:
-  1. `google/cellgemma-e4b` live inference harness (via `CELLGEMMA_ENDPOINT` Colab/worker URL
-     or Hugging Face Inference API via `HF_TOKEN`) to evaluate cell-perturbation / drug-response
-     hypotheses cleanly without downloading 8B weights into CI.
-  2. Provenance & schema validation via `tools/cell_response_check.py`.
-  3. Deterministic held-out benchmark scoring:
-     - **DepMap** perturbation / viability response: Pearson r, Spearman rho, and RMSE against
-       held-out ground truth (strictly beats recorded threshold to PASS).
-     - **FluSight** prospective epidemic nowcasting: Weighted Interval Score (WIS) + 90%
-       empirical coverage (strictly beats WIS threshold, lower is better).
+Fail-closed invariants (matching audit #3586 rigor):
+  1. Never trusts contributor-supplied `record_threshold`, `ground_truth`, or `observed` fields.
+  2. DepMap benchmark scoring requires a locked read-only reference file under `verifiers/data/`,
+     enforces `n >= 20`, anti-memorization guard (`r >= 0.999` or `rmse < 1e-6`), and computes
+     both Pearson `r` and Spearman `rho`. Without a locked reference file, fails closed.
+  3. FluSight prospective nowcasting delegates directly to `verifiers/hlth-0001-nowcasting/verify.py`
+     (`verify_nowcast`) so all anti-overfit / cross-split / positive-width checks run identically,
+     and sets `is_intermediate_or_modified=True` (`can_mark_solved=False`) because the 6-week
+     dev set is public.
+  4. Small-molecule SMILES submissions are routed through `tools/sci_check.check_smiles_string()`
+     (RDKit sanitize, valence, radicals, salts, PAINS A/B/C, SA-Score <= 8, canonical SMILES +
+     InChIKey, and offline known-approved-drug novelty blocklist). When `UNSOLVED_REQUIRE_CHEMBIO=1`
+     and RDKit is unavailable, fails closed (`MISSING_RDKIT_DEPENDENCY`).
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import math
 import os
@@ -30,13 +34,20 @@ if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
 import cell_response_check as crc  # noqa: E402
+import sci_check  # noqa: E402
 from verifiers.base import DomainVerifier, VerificationResult  # noqa: E402
 
 CELLGEMMA_MODEL_ID = "google/cellgemma-e4b"
-DEFAULT_DEPMAP_PEARSON_RECORD = 0.65
-DEFAULT_FLUSIGHT_WIS_RECORD = 25.0
+DEFAULT_DEPMAP_PEARSON_RECORD = 0.72
+DEFAULT_DEPMAP_SPEARMAN_FLOOR = 0.65
+MIN_DEPMAP_SAMPLES = 20
+MEMORIZATION_R_CEILING = 0.999
+MEMORIZATION_RMSE_FLOOR = 1e-6
 
-# Offline SMILES structural sanity-check grammar tables (no RDKit / network required)
+LOCKED_DATA_DIR = ROOT / "verifiers" / "data"
+HLTH_VERIFY_PATH = ROOT / "verifiers" / "hlth-0001-nowcasting" / "verify.py"
+
+# Offline SMILES structural sanity-check grammar tables (fast pre-check before RDKit)
 _SMILES_ALLOWED_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@+-=#$:/\\()[]%.!*")
 _ORGANIC_TWO_CHAR = frozenset({"Cl", "Br"})
 _ORGANIC_ONE_CHAR = frozenset({"B", "C", "N", "O", "P", "S", "F", "I", "b", "c", "n", "o", "p", "s"})
@@ -57,11 +68,17 @@ _BRACKET_ATOM_RE = re.compile(
 )
 
 
-def validate_smiles(smiles: Any) -> tuple[bool, str, str]:
-    """Fast, offline-safe SMILES structural sanity check.
+def _load_hlth_verifier():
+    spec = importlib.util.spec_from_file_location("hlth_0001_nowcasting_verify", HLTH_VERIFY_PATH)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load locked FluSight verifier at {HLTH_VERIFY_PATH}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
-    Returns `(ok, reason_code, detail)` without requiring RDKit or network access.
-    """
+
+def validate_smiles(smiles: Any) -> tuple[bool, str, str]:
+    """Fast, offline-safe SMILES structural sanity check (pre-filter before RDKit)."""
     if not isinstance(smiles, str) or not smiles.strip():
         return False, "INVALID_SMILES_EMPTY", "SMILES string is empty or non-string."
     s = smiles.strip()
@@ -138,18 +155,22 @@ def validate_smiles(smiles: Any) -> tuple[bool, str, str]:
     return True, "SMILES_OK", f"SMILES structurally valid ({atom_count} atom token(s))."
 
 
-def _extract_smiles_fields(payload: dict[str, Any]) -> list[tuple[str, Any]]:
-    """Collect any small-molecule SMILES fields present in a bio/drug-response payload."""
-    found: list[tuple[str, Any]] = []
+def _extract_smiles_fields(payload: dict[str, Any]) -> list[tuple[str, Any, str | None]]:
+    """Collect `(field_name, smiles, optional_inchikey)` entries in a bio/drug-response payload."""
+    found: list[tuple[str, Any, str | None]] = []
+    top_ik = str(payload.get("inchikey") or "").strip() or None
     for key in ("smiles", "ligand_smiles", "compound_smiles", "candidate_smiles"):
         if key in payload and payload[key] is not None:
-            found.append((key, payload[key]))
+            found.append((key, payload[key], top_ik))
     for list_key in ("candidates", "molecules", "compounds"):
         items = payload.get(list_key)
         if isinstance(items, list):
             for idx, item in enumerate(items):
                 if isinstance(item, dict) and "smiles" in item and item["smiles"] is not None:
-                    found.append((f"{list_key}[{idx}].smiles", item["smiles"]))
+                    ik = str(item.get("inchikey") or "").strip() or None
+                    found.append((f"{list_key}[{idx}].smiles", item["smiles"], ik))
+    if not found and top_ik:
+        found.append(("inchikey", None, top_ik))
     return found
 
 
@@ -190,15 +211,27 @@ def _rmse(xs: list[float], ys: list[float]) -> float:
     return math.sqrt(sum((x - y) ** 2 for x, y in zip(xs, ys)) / len(xs))
 
 
-def _interval_score(y: float, lower: float, upper: float, alpha: float) -> float:
-    width = upper - lower
-    under = (2.0 / alpha) * (lower - y) if y < lower else 0.0
-    over = (2.0 / alpha) * (y - upper) if y > upper else 0.0
-    return width + under + over
-
-
-def _weighted_interval_score(y: float, med: float, q25: float, q75: float, q05: float, q95: float) -> float:
-    return (0.5 * abs(y - med) + 0.25 * _interval_score(y, q25, q75, 0.50) + 0.05 * _interval_score(y, q05, q95, 0.10)) / 2.5
+def load_locked_depmap_reference(problem_id: str, data_dir: pathlib.Path | None = None) -> dict[str, Any] | None:
+    """Load read-only locked DepMap reference ground truth from `verifiers/data/`."""
+    base = data_dir or LOCKED_DATA_DIR
+    pid = problem_id.upper()
+    per_problem = base / f"depmap_{pid.lower()}.json"
+    if per_problem.is_file():
+        try:
+            raw = json.loads(per_problem.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and isinstance(raw.get("observed"), list):
+                return raw
+        except (OSError, json.JSONDecodeError):
+            return None
+    bundle = base / "depmap_reference.json"
+    if bundle.is_file():
+        try:
+            raw = json.loads(bundle.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and isinstance(raw.get(pid), dict):
+                return raw[pid]
+        except (OSError, json.JSONDecodeError):
+            return None
+    return None
 
 
 def call_cellgemma_endpoint(prompt: str, endpoint: str | None = None, token: str | None = None) -> dict[str, Any] | None:
@@ -242,52 +275,157 @@ class BioCellGemmaVerifier(DomainVerifier):
             )
 
         payload = json.loads(json_files[0].read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="bio_benchmark_score",
+                logs=["Submission JSON must be an object."],
+            )
 
-        # Pre-check: offline SMILES structural sanity gate for small-molecule submissions
-        for field_name, smi in _extract_smiles_fields(payload):
-            ok, reason_code, detail = validate_smiles(smi)
-            if not ok:
-                return VerificationResult(
-                    problem_id=problem_id,
-                    domain_plugin=self.name,
-                    verdict="FAIL",
-                    metric_name="smiles_sanity_check",
-                    metric_value=0.0,
-                    record_threshold=1.0,
-                    higher_is_better=True,
-                    logs=[f"{reason_code} ({field_name}): {detail}"],
-                    details={"reason_code": reason_code, "field": field_name, "smiles": str(smi)[:120]},
+        # Fail-closed guard: never allow contributor-controlled record thresholds
+        if "record_threshold" in payload:
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="bio_benchmark_score",
+                is_intermediate_or_modified=True,
+                logs=["FORBIDDEN_THRESHOLD_OVERRIDE: submissions must not supply `record_threshold`; thresholds are locked in verifier code."],
+                details={"reason_code": "FORBIDDEN_THRESHOLD_OVERRIDE"},
+            )
+
+        # Pre-check: SMILES + RDKit + offline known-drug novelty gate
+        smiles_entries = _extract_smiles_fields(payload)
+        smiles_metrics: list[dict[str, Any]] = []
+        for field_name, smi, declared_ik in smiles_entries:
+            if declared_ik:
+                known_ik = sci_check.lookup_known_drug(inchikey=declared_ik)
+                if known_ik:
+                    return VerificationResult(
+                        problem_id=problem_id,
+                        domain_plugin=self.name,
+                        verdict="FAIL",
+                        metric_name="smiles_sanity_check",
+                        metric_value=0.0,
+                        record_threshold=1.0,
+                        higher_is_better=True,
+                        is_intermediate_or_modified=True,
+                        logs=[f"KNOWN_DRUG_COPY ({field_name}): InChIKey `{declared_ik}` matches approved drug `{known_ik['name']}`."],
+                        details={"reason_code": "KNOWN_DRUG_COPY", "field": field_name, "known_drug": known_ik},
+                    )
+            if smi is not None:
+                ok_gram, reason_code, detail = validate_smiles(smi)
+                if not ok_gram:
+                    return VerificationResult(
+                        problem_id=problem_id,
+                        domain_plugin=self.name,
+                        verdict="FAIL",
+                        metric_name="smiles_sanity_check",
+                        metric_value=0.0,
+                        record_threshold=1.0,
+                        higher_is_better=True,
+                        logs=[f"{reason_code} ({field_name}): {detail}"],
+                        details={"reason_code": reason_code, "field": field_name, "smiles": str(smi)[:120]},
+                    )
+                rd_ok, rd_code, rd_detail, rd_metrics = sci_check.check_smiles_string(
+                    str(smi), allow_salts=False, check_novelty=True
                 )
+                if rd_ok is False:
+                    return VerificationResult(
+                        problem_id=problem_id,
+                        domain_plugin=self.name,
+                        verdict="FAIL",
+                        metric_name="smiles_sanity_check",
+                        metric_value=0.0,
+                        record_threshold=1.0,
+                        higher_is_better=True,
+                        is_intermediate_or_modified=(rd_code == "KNOWN_DRUG_COPY"),
+                        logs=[f"{rd_code} ({field_name}): {rd_detail}"],
+                        details={"reason_code": rd_code, "field": field_name, "smiles": str(smi)[:120], **rd_metrics},
+                    )
+                smiles_metrics.append({"field": field_name, "code": rd_code, **rd_metrics})
 
         benchmark = str(payload.get("benchmark", "")).lower()
 
-        # Mode A: FluSight prospective nowcasting benchmark
+        # Mode A: FluSight prospective nowcasting benchmark (delegated to locked hlth-0001 verifier)
         if benchmark == "flusight" or ("predictions" in payload and isinstance(payload["predictions"], list)):
             return self._verify_flusight(problem_id, payload)
 
-        # Mode B: DepMap cell perturbation / drug-response benchmark (with optional CellGemma worker call)
-        if benchmark == "depmap" or ("observed" in payload and "predicted" in payload):
+        # Mode B: DepMap cell perturbation / drug-response benchmark (locked reference only)
+        if benchmark == "depmap" or "observed" in payload or "predicted" in payload:
             return self._verify_depmap(problem_id, payload)
 
         # Mode C: CellGemma provenance card (`cell_response_prediction`) via tools/cell_response_check.py
         if payload.get("contribution_type") == "cell_response_prediction" or "cell_response" in payload:
             return self._verify_cell_response_card(problem_id, payload, sub_path if sub_path.is_dir() else sub_path.parent)
 
+        # Mode D: Standalone small-molecule in-silico screen (cannot mark wet-lab problem solved)
+        if smiles_metrics:
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="smiles_in_silico_screen",
+                metric_value=1.0,
+                record_threshold=1.0,
+                higher_is_better=True,
+                is_intermediate_or_modified=True,
+                logs=[
+                    f"In-silico SMILES screen completed for {len(smiles_metrics)} molecule(s).",
+                    "Golden Rule: in-silico SMILES screening alone cannot mark a bio/health problem Solved without locked held-out benchmark or wet-lab confirmation.",
+                ],
+                details={"molecules": smiles_metrics},
+            )
+
         return VerificationResult(
             problem_id=problem_id,
             domain_plugin=self.name,
             verdict="FAIL",
             metric_name="bio_benchmark_score",
-            logs=["Unrecognized bio/health payload format (expected depmap, flusight, or cell_response_prediction)."],
+            logs=["Unrecognized bio/health payload format (expected depmap, flusight, cell_response_prediction, or SMILES screen)."],
         )
 
     def _verify_depmap(self, problem_id: str, payload: dict[str, Any]) -> VerificationResult:
-        logs: list[str] = []
-        obs = [float(x) for x in payload.get("observed", [])]
-        pred = [float(x) for x in payload.get("predicted", [])]
-        record = float(payload.get("record_threshold", DEFAULT_DEPMAP_PEARSON_RECORD))
+        # Fail-closed: contributor must NEVER supply their own `observed` ground truth
+        if "observed" in payload:
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="depmap_pearson_r",
+                record_threshold=DEFAULT_DEPMAP_PEARSON_RECORD,
+                higher_is_better=True,
+                is_intermediate_or_modified=True,
+                logs=[
+                    "SELF_SUPPLIED_GROUND_TRUTH: DepMap submissions must not include `observed` ground truth. "
+                    "Ground truth is loaded strictly from locked repo reference files under verifiers/data/."
+                ],
+                details={"reason_code": "SELF_SUPPLIED_GROUND_TRUTH"},
+            )
 
-        if len(obs) < 5 or len(obs) != len(pred):
+        ref = load_locked_depmap_reference(problem_id)
+        if ref is None:
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="depmap_pearson_r",
+                record_threshold=DEFAULT_DEPMAP_PEARSON_RECORD,
+                higher_is_better=True,
+                logs=[
+                    f"MISSING_LOCKED_DEPMAP_REFERENCE: no locked DepMap reference dataset exists under verifiers/data/ for {problem_id}. "
+                    "Failing closed (can_mark_solved=False)."
+                ],
+                details={"reason_code": "MISSING_LOCKED_DEPMAP_REFERENCE"},
+            )
+
+        obs = [float(x) for x in ref.get("observed", [])]
+        record = float(ref.get("record_threshold", DEFAULT_DEPMAP_PEARSON_RECORD))
+        spearman_floor = float(ref.get("spearman_floor", DEFAULT_DEPMAP_SPEARMAN_FLOOR))
+        raw_pred = payload.get("predicted")
+        if not isinstance(raw_pred, list):
             return VerificationResult(
                 problem_id=problem_id,
                 domain_plugin=self.name,
@@ -295,7 +433,34 @@ class BioCellGemmaVerifier(DomainVerifier):
                 metric_name="depmap_pearson_r",
                 record_threshold=record,
                 higher_is_better=True,
-                logs=["DepMap evaluation requires >= 5 aligned observed/predicted pairs."],
+                logs=["DepMap submission missing numeric `predicted` vector."],
+                details={"reason_code": "MISSING_PREDICTIONS"},
+            )
+
+        try:
+            pred = [float(x) for x in raw_pred]
+        except (TypeError, ValueError):
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="depmap_pearson_r",
+                record_threshold=record,
+                higher_is_better=True,
+                logs=["Non-numeric values detected in DepMap `predicted` vector."],
+                details={"reason_code": "NON_NUMERIC_PREDICTIONS"},
+            )
+
+        if len(obs) < MIN_DEPMAP_SAMPLES or len(obs) != len(pred):
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="depmap_pearson_r",
+                record_threshold=record,
+                higher_is_better=True,
+                logs=[f"DepMap evaluation requires >= {MIN_DEPMAP_SAMPLES} aligned locked ground-truth / predicted pairs (got {len(obs)} vs {len(pred)})."],
+                details={"reason_code": "INSUFFICIENT_OR_MISALIGNED_SAMPLES"},
             )
         if any(not math.isfinite(x) for x in obs + pred):
             return VerificationResult(
@@ -306,90 +471,108 @@ class BioCellGemmaVerifier(DomainVerifier):
                 record_threshold=record,
                 higher_is_better=True,
                 logs=["Non-finite values detected in DepMap prediction vector."],
+                details={"reason_code": "NON_FINITE_VALUES"},
             )
 
         r_val = round(_pearson(obs, pred), 6)
         rho_val = round(_spearman(obs, pred), 6)
         rmse_val = round(_rmse(obs, pred), 6)
-        logs.append(f"DepMap held-out scoring: Pearson r={r_val}, Spearman rho={rho_val}, RMSE={rmse_val} (record={record}).")
+        logs = [f"DepMap locked held-out scoring: Pearson r={r_val}, Spearman rho={rho_val}, RMSE={rmse_val} (record>{record}, rho>{spearman_floor})."]
 
-        # Optional live google/cellgemma-e4b worker cross-check when prompt & endpoint provided
-        cellgemma_resp = None
-        if payload.get("cellgemma_prompt") and (os.environ.get("CELLGEMMA_ENDPOINT") or os.environ.get("HF_TOKEN")):
-            cellgemma_resp = call_cellgemma_endpoint(str(payload["cellgemma_prompt"]))
-            logs.append("CellGemma remote endpoint invoked." if cellgemma_resp else "CellGemma endpoint unavailable; scored deterministically.")
+        # Anti-memorization / leakage guard
+        if r_val >= MEMORIZATION_R_CEILING or rmse_val < MEMORIZATION_RMSE_FLOOR:
+            logs.append(
+                f"SUSPECTED_MEMORIZATION_OR_LEAKAGE: Pearson r={r_val} >= {MEMORIZATION_R_CEILING} or RMSE={rmse_val} < {MEMORIZATION_RMSE_FLOOR}."
+            )
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="depmap_pearson_r",
+                metric_value=r_val,
+                record_threshold=record,
+                higher_is_better=True,
+                is_intermediate_or_modified=True,
+                logs=logs,
+                details={
+                    "reason_code": "SUSPECTED_MEMORIZATION_OR_LEAKAGE",
+                    "pearson_r": r_val,
+                    "spearman_rho": rho_val,
+                    "rmse": rmse_val,
+                    "n_samples": len(obs),
+                },
+            )
 
-        verdict = "PASS" if r_val > record else "FAIL"
+        passed = r_val > record and rho_val > spearman_floor
         return VerificationResult(
             problem_id=problem_id,
             domain_plugin=self.name,
-            verdict=verdict,
+            verdict="PASS" if passed else "FAIL",
             metric_name="depmap_pearson_r",
             metric_value=r_val,
             record_threshold=record,
             higher_is_better=True,
             logs=logs,
-            details={"pearson_r": r_val, "spearman_rho": rho_val, "rmse": rmse_val, "n_samples": len(obs), "cellgemma_invoked": cellgemma_resp is not None},
+            details={
+                "pearson_r": r_val,
+                "spearman_rho": rho_val,
+                "rmse": rmse_val,
+                "n_samples": len(obs),
+                "locked_reference": True,
+            },
         )
 
     def _verify_flusight(self, problem_id: str, payload: dict[str, Any]) -> VerificationResult:
+        # Fail-closed: contributor must NEVER inject fake ground_truth
+        if "ground_truth" in payload:
+            return VerificationResult(
+                problem_id=problem_id,
+                domain_plugin=self.name,
+                verdict="FAIL",
+                metric_name="flusight_mean_wis",
+                higher_is_better=False,
+                is_intermediate_or_modified=True,
+                logs=["FORBIDDEN_GROUND_TRUTH_OVERRIDE: FluSight submissions must not supply `ground_truth`; truth is locked in verifiers/hlth-0001-nowcasting/verify.py."],
+                details={"reason_code": "FORBIDDEN_GROUND_TRUTH_OVERRIDE"},
+            )
+
+        hlth = _load_hlth_verifier()
+        ok, report = hlth.verify_nowcast(payload)
+        mean_wis = report.get("mean_wis")
+        threshold = float(report.get("baseline_wis_threshold", 25.0))
         logs: list[str] = []
-        gt_list = payload.get("ground_truth") or [
-            {"week": "2026-W01", "cases": 120},
-            {"week": "2026-W02", "cases": 148},
-            {"week": "2026-W03", "cases": 195},
-            {"week": "2026-W04", "cases": 260},
-            {"week": "2026-W05", "cases": 310},
-            {"week": "2026-W06", "cases": 285},
-        ]
-        record = float(payload.get("record_threshold", DEFAULT_FLUSIGHT_WIS_RECORD))
-        preds = {p["week"]: p for p in payload.get("predictions", [])}
-        scores: list[float] = []
-        cov90_hits = 0
-
-        for gt in gt_list:
-            w = gt["week"]
-            if w not in preds:
-                return VerificationResult(
-                    problem_id=problem_id,
-                    domain_plugin=self.name,
-                    verdict="FAIL",
-                    metric_name="flusight_mean_wis",
-                    record_threshold=record,
-                    higher_is_better=False,
-                    logs=[f"Missing forecast week: {w}"],
-                )
-            p = preds[w]
-            q05, q25, med, q75, q95 = float(p["q05"]), float(p["q25"]), float(p["median"]), float(p["q75"]), float(p["q95"])
-            if not (q05 <= q25 <= med <= q75 <= q95):
-                return VerificationResult(
-                    problem_id=problem_id,
-                    domain_plugin=self.name,
-                    verdict="FAIL",
-                    metric_name="flusight_mean_wis",
-                    record_threshold=record,
-                    higher_is_better=False,
-                    logs=[f"Non-monotonic quantiles for {w}."],
-                )
-            y = float(gt["cases"])
-            scores.append(_weighted_interval_score(y, med, q25, q75, q05, q95))
-            if q05 <= y <= q95:
-                cov90_hits += 1
-
-        mean_wis = round(sum(scores) / len(scores), 4)
-        cov90 = round(cov90_hits / len(gt_list), 4)
-        logs.append(f"FluSight prospective scoring: mean_wis={mean_wis} (record<{record}), coverage_90={cov90}.")
-        ok = mean_wis < record and cov90 >= 0.80
+        if not ok:
+            logs.append(f"FluSight dev-set check failed: {report.get('error') or report}")
+            if report.get("suspected_overfit"):
+                logs.append("SUSPECTED_OVERFIT: rejected by anti-memorization guard on public dev set.")
+            if report.get("cross_split_consistent") is False:
+                logs.append("CROSS_SPLIT_INCONSISTENT: growth vs peak split ratio exceeded threshold.")
+        else:
+            logs.append(
+                f"FluSight public dev-set calibrated baseline passed: mean_wis={mean_wis} <= {threshold}, "
+                f"coverage_90={report.get('coverage_90pct')}."
+            )
+        logs.append(
+            "Golden Rule: HLTH-0001 uses a public development set (dev_set_benchmark); "
+            "it cannot mark the problem Solved (can_mark_solved=False) without a maintainer-held hidden holdout."
+        )
         return VerificationResult(
             problem_id=problem_id,
             domain_plugin=self.name,
-            verdict="PASS" if ok else "FAIL",
+            verdict="FAIL",
             metric_name="flusight_mean_wis",
-            metric_value=mean_wis,
-            record_threshold=record,
+            metric_value=float(mean_wis) if mean_wis is not None else None,
+            record_threshold=threshold,
             higher_is_better=False,
+            is_intermediate_or_modified=True,
             logs=logs,
-            details={"mean_wis": mean_wis, "coverage_90pct": cov90, "weeks": len(gt_list)},
+            details={
+                **report,
+                "dev_set_baseline_passed": bool(ok),
+                "reason_code": "PUBLIC_DEV_SET_ONLY" if ok else (
+                    "SUSPECTED_OVERFIT" if report.get("suspected_overfit") else "FLUSIGHT_CHECK_FAILED"
+                ),
+            },
         )
 
     def _verify_cell_response_card(
@@ -407,7 +590,6 @@ class BioCellGemmaVerifier(DomainVerifier):
                 higher_is_better=True,
                 logs=errors,
             )
-        # Note: provenance-only computational predictions cannot mark an experimental problem Solved (Golden Rule)
         return VerificationResult(
             problem_id=problem_id,
             domain_plugin=self.name,
